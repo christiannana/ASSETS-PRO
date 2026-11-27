@@ -1,0 +1,51 @@
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="history.reload()">Réessayer</button>
+  </div>
+} @else if (history.isLoading() && !page()) {
+  <p class="muted" role="status">Chargement de l’historique…</p>
+} @else if (rows().length === 0) {
+  <p class="empty">Aucune entrée dans le journal de ce bien.</p>
+} @else {
+  <div class="table-wrap" [class.is-loading]="history.isLoading()">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Action</th>
+          <th>Auteur</th>
+          <th>Détail</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of rows(); track line.id) {
+          <tr>
+            <td class="nowrap">{{ date(line.createdAt) }}</td>
+            <td>
+              @let kind = action(line.action);
+              <app-status-tag [label]="kind.label" [tone]="kind.tone" />
+            </td>
+            <td>{{ author(line) }}</td>
+            <td>
+              @for (item of details(line); track $index) {
+                <span class="detail">{{ item }}</span>
+              } @empty {
+                <span class="muted">—</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator
+    [length]="total()"
+    [pageSize]="pageSize()"
+    [pageIndex]="pageIndex()"
+    [pageSizeOptions]="pageSizes"
+    [showFirstLastButtons]="true"
+    (page)="onPage($event)"
+  />
+}

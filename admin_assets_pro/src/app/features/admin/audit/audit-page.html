@@ -1,0 +1,141 @@
+<app-page-header
+  title="Journal"
+  subtitle="Lecture seule de l’historique des biens, limitée à votre périmètre de sites."
+/>
+
+<div class="filters">
+  @if (canOpenAsset()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="bien">
+      <mat-label>Bien</mat-label>
+      <app-icon matPrefix name="search" />
+      <input
+        matInput
+        type="search"
+        placeholder="Code ou désignation"
+        aria-label="Filtrer par bien"
+        autocomplete="off"
+        [value]="bienText()"
+        [matAutocomplete]="bienComplete"
+        (input)="onBienInput($event)"
+      />
+      <mat-autocomplete
+        #bienComplete
+        [displayWith]="displayBien"
+        (optionSelected)="onBienSelected($event)"
+      >
+        @for (asset of suggestionRows(); track asset.id) {
+          <mat-option [value]="asset">{{ asset.codeBien }} — {{ asset.designation }}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+  }
+  @if (canPickUser()) {
+    <app-filter-select
+      [def]="userFilter()"
+      [values]="filters()"
+      (changed)="setFilter('userId', $event)"
+    />
+  }
+  <app-filter-select
+    [def]="actionFilter"
+    [values]="filters()"
+    (changed)="setFilter('action', $event)"
+  />
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
+    <mat-label>Du</mat-label>
+    <input
+      matInput
+      autocomplete="off"
+      placeholder="jj/mm/aaaa"
+      aria-label="Date de début"
+      [matDatepicker]="from"
+      [value]="dateFrom()"
+      (dateChange)="setDate('from', $event)"
+    />
+    <mat-datepicker-toggle matSuffix [for]="from" />
+    <mat-datepicker #from />
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
+    <mat-label>Au</mat-label>
+    <input
+      matInput
+      autocomplete="off"
+      placeholder="jj/mm/aaaa"
+      aria-label="Date de fin"
+      [matDatepicker]="to"
+      [value]="dateTo()"
+      (dateChange)="setDate('to', $event)"
+    />
+    <mat-datepicker-toggle matSuffix [for]="to" />
+    <mat-datepicker #to />
+  </mat-form-field>
+  @if (hasFilters()) {
+    <button mat-button type="button" (click)="clearFilters()">Effacer</button>
+  }
+</div>
+
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="journal.reload()">Réessayer</button>
+  </div>
+} @else if (journal.isLoading() && !page()) {
+  <div class="skeleton-block" role="status" aria-label="Chargement du journal">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+} @else if (rows().length === 0) {
+  <p class="empty">Aucune entrée ne correspond à ces filtres.</p>
+} @else {
+  <div class="table-wrap" [class.is-loading]="journal.isLoading()">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Action</th>
+          <th>Utilisateur</th>
+          <th>Bien</th>
+          <th>Détail</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.id) {
+          <tr>
+            <td class="nowrap">{{ when(row.createdAt) }}</td>
+            <td>
+              @let kind = actionOf(row.action);
+              <app-status-tag [label]="kind.label" [tone]="kind.tone" />
+            </td>
+            <td>{{ author(row) }}</td>
+            <td>
+              @if (canOpenAsset()) {
+                <a class="code" [routerLink]="['/biens', row.bienId]">Ouvrir la fiche</a>
+              } @else {
+                <span class="muted">Hors lecture des biens</span>
+              }
+            </td>
+            <td>
+              @for (item of details(row); track $index) {
+                <span class="detail">{{ item }}</span>
+              } @empty {
+                <span class="muted">—</span>
+              }
+              @if (row.referenceExterne) {
+                <span class="ref">Réf. {{ row.referenceExterne }}</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+  />
+}

@@ -1,0 +1,95 @@
+<app-drawer-form
+  [title]="title()"
+  [valid]="siteForm().valid()"
+  [saving]="ctx.saving()"
+  [error]="ctx.error()"
+  [readonly]="ctx.mode === 'view'"
+  (save)="save()"
+  (cancel)="ctx.cancel()"
+>
+  <ng-template #fields>
+    <app-text-field [field]="siteForm.code" label="Code" hint="2 à 15 lettres ou chiffres, sans tiret. Mis en majuscules." />
+    <app-text-field [field]="siteForm.nom" label="Nom" />
+    <app-text-field [field]="siteForm.adresse" label="Adresse" />
+    <div class="row">
+      <app-text-field [field]="siteForm.ville" label="Ville" />
+      <app-text-field [field]="siteForm.pays" label="Pays" />
+    </div>
+    <div class="row">
+      <app-text-field [field]="siteForm.latitude" label="Latitude" inputmode="decimal" />
+      <app-text-field [field]="siteForm.longitude" label="Longitude" inputmode="decimal" />
+    </div>
+    <app-toggle-field [field]="siteForm.actif" label="Site actif" />
+  </ng-template>
+
+  <ng-template #treeView>
+    @if (tree.isLoading()) {
+      <div class="skeleton-block" role="status" aria-label="Chargement de l'arborescence">
+        <span class="skeleton"></span>
+        <span class="skeleton"></span>
+        <span class="skeleton short"></span>
+      </div>
+    } @else if (treeError(); as message) {
+      <p class="notice" role="alert">{{ message }}</p>
+    } @else if (tree.value(); as site) {
+      @if (site.localisations.length === 0) {
+        <p class="muted">Aucune localisation pour ce site.</p>
+      }
+      <ul class="tree">
+        @for (location of site.localisations; track location.id) {
+          <li>
+            <span class="node"
+              ><strong>{{ location.code }}</strong> {{ location.nom }}
+              <small>{{ locationType[location.type]?.label ?? location.type }}</small></span
+            >
+            @if (location.zones.length > 0) {
+              <ul>
+                @for (zone of location.zones; track zone.id) {
+                  <li>
+                    <span class="node"><strong>{{ zone.code }}</strong> {{ zone.nom }}</span>
+                    @if (zone.emplacements.length > 0) {
+                      <ul>
+                        @for (place of zone.emplacements; track place.id) {
+                          <li>
+                            <span class="node"
+                              ><strong>{{ place.code }}</strong> {{ place.nom }}
+                              <small>{{ placeType[place.type]?.label ?? place.type }}</small></span
+                            >
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </ng-template>
+
+  @if (ctx.mode === 'create') {
+    <ng-container [ngTemplateOutlet]="fields" />
+  } @else if (ctx.mode === 'edit') {
+    <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" dynamicHeight>
+      <mat-tab label="Informations">
+        <div class="tab"><ng-container [ngTemplateOutlet]="fields" /></div>
+      </mat-tab>
+      <mat-tab label="Arborescence">
+        <div class="tab"><ng-container [ngTemplateOutlet]="treeView" /></div>
+      </mat-tab>
+    </mat-tab-group>
+  } @else {
+    <dl class="summary">
+      <dt>Nom</dt>
+      <dd>{{ ctx.item?.nom }}</dd>
+      <dt>Ville</dt>
+      <dd>{{ ctx.item?.ville || '—' }}</dd>
+      <dt>Pays</dt>
+      <dd>{{ ctx.item?.pays || '—' }}</dd>
+    </dl>
+    <h3>Arborescence</h3>
+    <ng-container [ngTemplateOutlet]="treeView" />
+  }
+</app-drawer-form>

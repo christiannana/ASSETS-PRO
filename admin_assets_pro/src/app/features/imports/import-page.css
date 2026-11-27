@@ -1,0 +1,99 @@
+:host {
+  display: block;
+}
+
+.export-only,
+.card {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.export-only p,
+.hint {
+  margin: 0;
+  color: #5c6b7a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.export-only a {
+  color: #0f6cbd;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hint {
+  margin-bottom: 12px;
+}
+
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #46535f;
+}
+
+.file input {
+  max-width: 100%;
+}
+
+.file-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 10px;
+}
+
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.job-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.job-id {
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+
+.error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fdf2f2;
+  color: #a12828;
+  font-size: 13px;
+}

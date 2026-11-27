@@ -1,0 +1,71 @@
+# ASSET PRO API - environnement complet (PostgreSQL + migrations + API).
+# Les identifiants sont lus dans `.env` (copie de `.env.example`) : aucun secret ici.
+#   docker compose up -d --build
+#   curl http://localhost:3000/api/health
+name: asset-pro
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME doit être défini dans .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit être défini (non vide) dans .env}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME doit être défini dans .env}
+    volumes:
+      # PostgreSQL 18 stores its data in a versioned subdirectory. The volume
+      # must be mounted on /var/lib/postgresql (not /var/lib/postgresql/data).
+      - postgres-data:/var/lib/postgresql
+    ports:
+      # Exposé uniquement en local, pour un client SQL de développement.
+      - "127.0.0.1:${POSTGRES_EXPOSED_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Migrations en attente, puis seed idempotent. L'API ne démarre qu'en cas de succès.
+  # La première exécution exige ADMIN_EMAIL et ADMIN_INITIAL_PASSWORD (voir .env.example).
+  migrate:
+    build: .
+    image: asset-pro-api:local
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: "5432"
+    command: ["node", "dist/database/run-migrate-and-seed.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    image: asset-pro-api:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_MIGRATIONS_RUN: "false"
+      LOG_PRETTY: "false"
+      STORAGE_LOCAL_PATH: /app/storage
+      STORAGE_DIR: /app/storage
+    ports:
+      - "${API_EXPOSED_PORT:-3000}:3000"
+    volumes:
+      - api-storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  api-storage:

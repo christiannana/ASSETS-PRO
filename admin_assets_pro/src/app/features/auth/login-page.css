@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  min-height: 100%;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(340px, 0.95fr);
+  min-height: 100vh;
+  background: #f4f7fb;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 48px 56px;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(6, 36, 63, 0.08) 0%, rgba(6, 36, 63, 0.28) 55%, rgba(6, 36, 63, 0.72) 100%),
+    url('/brand/login-scene.jpg') center / cover no-repeat;
+}
+
+.kicker {
+  margin: 0 0 8px;
+  color: #9ec8ee;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.lead {
+  max-width: 28ch;
+  margin: 14px 0 0;
+  color: #d5e4f2;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.panel {
+  display: grid;
+  place-items: center;
+  padding: 32px 28px;
+  background: #f4f7fb;
+  border-radius: 28px 0 0 28px;
+}
+
+form {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: min(400px, 100%);
+  padding: 32px 28px 28px;
+  border: 1px solid #e4eaf1;
+  border-radius: 16px;
+  background: #fff;
+}
+
+h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 6px 0 22px;
+  color: #5c6b7a;
+  font-size: 14px;
+}
+
+.notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbe6ea;
+  color: #a52640;
+  font-size: 13px;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+button[type='submit'] {
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+}
+
+a.quiet {
+  align-self: center;
+  margin-top: 16px;
+  color: #0f6cbd;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.quiet:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .stage {
+    grid-template-columns: 1fr;
+    background: #f4f7fb;
+  }
+
+  .brand {
+    min-height: 280px;
+    padding: 24px 20px 20px;
+  }
+
+  .brand h1 {
+    font-size: 28px;
+  }
+
+  .lead {
+    font-size: 15px;
+  }
+
+  .panel {
+    padding: 20px 16px 32px;
+    border-radius: 0;
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .brand {
+    background-attachment: scroll;
+  }
+}

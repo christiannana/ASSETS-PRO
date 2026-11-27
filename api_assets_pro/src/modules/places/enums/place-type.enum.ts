@@ -1,0 +1,8 @@
+export enum PlaceType {
+  BUREAU = 'BUREAU',
+  SALLE = 'SALLE',
+  ENTREPOT = 'ENTREPOT',
+  ATELIER = 'ATELIER',
+  LOCAL_TECHNIQUE = 'LOCAL_TECHNIQUE',
+  AUTRE = 'AUTRE',
+}

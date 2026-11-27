@@ -1,0 +1,148 @@
+<section
+  class="run"
+  [class.simulation]="result().simulation"
+  role="status"
+  aria-label="Résultat du calcul"
+>
+  <header>
+    <app-icon [name]="result().simulation ? 'visibility' : 'check_circle'" />
+    <div class="heading">
+      <strong>{{ title() }}</strong>
+      <span>Calcul pour {{ scope() }}.</span>
+    </div>
+    <button mat-icon-button type="button" aria-label="Fermer le résultat" (click)="closed.emit()">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  <dl class="figures">
+    <div>
+      <dt>Calculées</dt>
+      <dd>{{ result().calcules | entier }}</dd>
+      <small>créées ou modifiées</small>
+    </div>
+    <div>
+      <dt>Inchangées</dt>
+      <dd>{{ result().inchanges | entier }}</dd>
+    </div>
+    <div>
+      <dt>Verrouillées</dt>
+      <dd>{{ result().verrouilles | entier }}</dd>
+    </div>
+    <div>
+      <dt>Supprimées</dt>
+      <dd>{{ result().supprimes | entier }}</dd>
+      <small>sans objet</small>
+    </div>
+    <div>
+      <dt>Ignorées</dt>
+      <dd>{{ result().nombreIgnores | entier }}</dd>
+    </div>
+  </dl>
+
+  <dl class="figures totals">
+    <div>
+      <dt>Dotation de l’exercice</dt>
+      <dd>{{ result().totalDotation | montant }}</dd>
+    </div>
+    <div>
+      <dt>Cumul des amortissements</dt>
+      <dd>{{ result().totalCumul | montant }}</dd>
+    </div>
+    <div>
+      <dt>Valeur nette comptable</dt>
+      <dd>{{ result().totalVnc | montant }}</dd>
+    </div>
+  </dl>
+
+  <div class="toggles">
+    @if (result().nombreIgnores > 0) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-expanded]="showIgnored()"
+        (click)="showIgnored.set(!showIgnored())"
+      >
+        {{ showIgnored() ? 'Masquer' : 'Voir' }} les biens ignorés ({{
+          result().nombreIgnores | entier
+        }})
+      </button>
+    }
+    @if (result().lignes.length > 0) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-expanded]="showLines()"
+        (click)="showLines.set(!showLines())"
+      >
+        {{ showLines() ? 'Masquer' : 'Voir' }} le détail des lignes
+      </button>
+    }
+  </div>
+
+  @if (showIgnored()) {
+    <div class="detail">
+      <table aria-label="Biens ignorés par le calcul">
+        <thead>
+          <tr>
+            <th>Bien</th>
+            <th>Raison</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of result().ignores; track item.bienId) {
+            <tr>
+              <td class="code">{{ item.codeBien ?? '—' }}</td>
+              <td>
+                {{ reason(item.code) }}
+                <span class="muted code-tech">{{ item.code }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result().ignoresTronque) {
+        <p class="note">
+          Seuls les {{ result().ignores.length | entier }} premiers biens ignorés sont listés, sur
+          {{ result().nombreIgnores | entier }}.
+        </p>
+      }
+    </div>
+  }
+
+  @if (showLines()) {
+    <div class="detail">
+      <table aria-label="Détail des lignes calculées">
+        <thead>
+          <tr>
+            <th>Bien</th>
+            <th>Action</th>
+            <th class="end">Dotation</th>
+            <th class="end">Cumul</th>
+            <th class="end">VNC</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of result().lignes; track line.bienId) {
+            <tr>
+              <td class="code">{{ line.codeBien }}</td>
+              <td>
+                @let state = action(line.action);
+                <app-status-tag [label]="state.label" [tone]="state.tone" />
+              </td>
+              <td class="end">{{ line.dotation | montant }}</td>
+              <td class="end">{{ line.cumulAmortissements | montant }}</td>
+              <td class="end">{{ line.valeurNetteComptable | montant }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result().tronque) {
+        <p class="note">
+          Seules les {{ result().lignes.length | entier }} premières lignes sont détaillées ; les
+          totaux portent sur l’ensemble.
+        </p>
+      }
+    </div>
+  }
+</section>

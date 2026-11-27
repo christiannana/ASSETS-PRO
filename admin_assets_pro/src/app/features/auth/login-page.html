@@ -1,0 +1,59 @@
+<main class="stage">
+  <section class="brand">
+    <div>
+      <p class="kicker">Administration du patrimoine</p>
+      <h1>ASSETS PRO</h1>
+      <p class="lead">Biens, mouvements et valeur comptable, au même endroit.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <form (submit)="submit($event)" novalidate>
+      <h2>Connexion</h2>
+      <p class="subtitle">Saisissez les identifiants de votre compte.</p>
+
+      @if (erreur()) {
+        <p class="notice" role="alert">{{ erreur() }}</p>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>E-mail</mat-label>
+        <input matInput type="email" autocomplete="username" [formField]="loginForm.email" />
+        @if (loginForm.email().touched() && loginForm.email().invalid()) {
+          <mat-error>{{ firstError('email') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Mot de passe</mat-label>
+        <input
+          matInput
+          [type]="passwordVisible() ? 'text' : 'password'"
+          autocomplete="current-password"
+          [formField]="loginForm.motDePasse"
+        />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [matTooltip]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+          [attr.aria-label]="
+            passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+          "
+          [attr.aria-pressed]="passwordVisible()"
+          (click)="togglePassword()"
+        >
+          <app-icon [name]="passwordVisible() ? 'visibility_off' : 'visibility'" />
+        </button>
+        @if (loginForm.motDePasse().touched() && loginForm.motDePasse().invalid()) {
+          <mat-error>{{ firstError('motDePasse') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" [disabled]="loginForm().invalid() || pending()">
+        {{ pending() ? 'Connexion…' : 'Se connecter' }}
+      </button>
+      <a class="quiet" routerLink="/mot-de-passe-oublie">Mot de passe oublié</a>
+    </form>
+  </section>
+</main>

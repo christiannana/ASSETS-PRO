@@ -1,0 +1,7 @@
+# Dépôt unique ASSET PRO.
+# Chaque application conserve son propre .gitignore dans son dossier.
+
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log

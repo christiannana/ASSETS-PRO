@@ -1,0 +1,285 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.exercice {
+  width: 130px;
+}
+
+.search {
+  width: 280px;
+}
+
+.sorting {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.sort {
+  width: 230px;
+}
+
+.count {
+  margin-left: 12px;
+  color: #5c6b7a;
+  font-size: 13px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
+.notice.locked {
+  border: 1px solid #f1dca3;
+  background: #fdf3d6;
+  color: #7a5a00;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 36px;
+  margin-bottom: 12px;
+  padding: 12px 18px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.totals div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.totals span {
+  color: #5c6b7a;
+  font-size: 12px;
+}
+
+.totals strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #5c6b7a;
+  font-size: 12px;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px 8px 0 0;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: opacity 120ms;
+}
+
+.table-wrap.is-loading {
+  opacity: 0.6;
+}
+
+table[mat-table] {
+  width: 100%;
+  background: #fff;
+}
+
+.mat-mdc-row,
+.mat-mdc-header-row {
+  height: 48px;
+}
+
+th.mat-mdc-header-cell {
+  color: #5c6b7a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+td.mat-mdc-cell {
+  font-size: 14px;
+}
+
+.mat-mdc-row:hover {
+  background: #f4f7fb;
+}
+
+.end {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.code {
+  color: #0a457a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.code:hover {
+  text-decoration: underline;
+}
+
+.code.plain {
+  color: #1b2430;
+}
+
+.muted {
+  color: #5c6b7a;
+}
+
+mat-paginator {
+  border: 1px solid #e4eaf1;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.breakdown section {
+  overflow: auto;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.breakdown h2 {
+  margin: 0;
+  padding: 12px 14px 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.breakdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.breakdown th,
+.breakdown td {
+  padding: 7px 14px;
+  border-bottom: 1px solid #eef2f6;
+  text-align: left;
+}
+
+.breakdown th {
+  color: #5c6b7a;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.breakdown th.end,
+.breakdown td.end {
+  text-align: right;
+}
+
+.breakdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px 16px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.empty p {
+  margin: 0;
+  color: #46535f;
+}
+
+.empty .hint {
+  color: #5c6b7a;
+  font-size: 13px;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid #f1c3cc;
+  border-radius: 8px;
+  background: #fbe6ea;
+  color: #a52640;
+}
+
+.banner span {
+  flex: 1;
+}
+
+.skeleton-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.skeleton {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: #eceff3;
+}
+
+.skeleton.short {
+  width: 40%;
+}
+
+@media (max-width: 960px) {
+  .search {
+    width: 100%;
+  }
+
+  .breakdown {
+    grid-template-columns: 1fr;
+  }
+}

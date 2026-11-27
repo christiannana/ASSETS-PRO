@@ -1,0 +1,215 @@
+<app-page-header
+  [title]="title()"
+  [subtitle]="
+    editing()
+      ? 'Seul un brouillon se modifie. La soumission se fait depuis la fiche.'
+      : 'Le transfert est créé en brouillon : rien ne bouge avant son exécution.'
+  "
+>
+  <a mat-stroked-button [routerLink]="backLink()">
+    <app-icon name="arrow_back" />
+    Retour
+  </a>
+</app-page-header>
+
+@if (editing() && loadError(); as message) {
+  <div class="banner danger" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="transfer.reload()">
+      <app-icon name="refresh" />
+      Réessayer
+    </button>
+  </div>
+} @else if (editing() && !original()) {
+  <div class="skeleton-block" role="status" aria-label="Chargement du transfert">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+} @else {
+  <form class="form" novalidate (submit)="$event.preventDefault(); save()">
+    @if (notEditable()) {
+      <div class="banner warning" role="alert">
+        <app-icon name="error" />
+        <span>Ce transfert n’est plus un brouillon : il ne peut plus être modifié.</span>
+      </div>
+    }
+    @if (conflict()) {
+      <div class="banner warning" role="alert">
+        <app-icon name="error" />
+        <span>
+          Ce transfert a été modifié par quelqu’un d’autre depuis l’ouverture de cette page.
+          Rechargez-le pour voir ses valeurs actuelles : vos saisies non enregistrées seront
+          perdues.
+        </span>
+        <button mat-stroked-button type="button" (click)="reloadAfterConflict()">
+          <app-icon name="refresh" />
+          Recharger le transfert
+        </button>
+      </div>
+    }
+    @if (messages().length > 0) {
+      <div class="banner danger" role="alert">
+        <app-icon name="error" />
+        <span>
+          @for (line of messages(); track $index) {
+            <span class="line">{{ line }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    <section class="card" aria-labelledby="type-motif">
+      <h2 id="type-motif"><span class="step">1</span> Type et motif</h2>
+      <div class="grid">
+        <app-select-field
+          [field]="transferForm.type"
+          label="Type"
+          [options]="typeOptions()"
+          [hint]="typeHint()"
+        />
+        <div class="wide">
+          <app-text-field
+            [field]="transferForm.motif"
+            label="Motif"
+            [multiline]="true"
+            hint="Obligatoire, 2 000 caractères au plus."
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="destination">
+      <h2 id="destination"><span class="step">2</span> Destination</h2>
+      <p class="note">
+        @if (isReturn()) {
+          Un retour vise un emplacement de type entrepôt : seuls les entrepôts sont proposés.
+        } @else if (placeRequired()) {
+          L’emplacement de destination est obligatoire.
+        } @else {
+          Le responsable est obligatoire ; l’emplacement est facultatif.
+        }
+      </p>
+      <div class="grid">
+        <app-select-field
+          [field]="transferForm.siteId"
+          label="Site"
+          [options]="sites()"
+          emptyLabel="Aucun"
+        />
+        <app-select-field
+          [field]="transferForm.localisationId"
+          label="Localisation"
+          [options]="localisations()"
+          emptyLabel="Aucune"
+        />
+        <app-select-field
+          [field]="transferForm.zoneId"
+          label="Zone"
+          [options]="zones()"
+          emptyLabel="Aucune"
+        />
+        <app-select-field
+          [field]="transferForm.emplacementId"
+          [label]="
+            isReturn()
+              ? 'Entrepôt (emplacement)'
+              : placeRequired()
+                ? 'Emplacement *'
+                : 'Emplacement'
+          "
+          [options]="emplacements()"
+          emptyLabel="Aucun"
+        />
+        <app-select-field
+          [field]="transferForm.serviceId"
+          label="Service"
+          [options]="services()"
+          emptyLabel="Aucun"
+        />
+        @if (showResponsible()) {
+          <app-select-field
+            [field]="transferForm.responsableId"
+            [label]="responsibleRequired() ? 'Responsable *' : 'Responsable'"
+            [options]="responsables()"
+            emptyLabel="Aucun"
+          />
+        }
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="biens">
+      <h2 id="biens">
+        <span class="step">3</span> Biens
+        <span class="counter" [class.full]="lines().length >= maxLines" role="status">
+          {{ lines().length }} / {{ maxLines }}
+        </span>
+      </h2>
+      <app-transfer-asset-picker
+        [taken]="taken()"
+        [full]="lines().length >= maxLines"
+        (picked)="addAsset($event)"
+      />
+      @if (lines().length === 0) {
+        <p class="empty">
+          Aucun bien ajouté. Cherchez un bien ci-dessus pour l’ajouter ; au moins un bien est
+          requis.
+        </p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Désignation</th>
+                <th>Lieu actuel</th>
+                <th>Observation</th>
+                <th class="end"><span class="sr-only">Retirer</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of lines(); track line.bienId) {
+                <tr>
+                  <td class="code">{{ line.codeBien }}</td>
+                  <td>{{ line.designation }}</td>
+                  <td class="muted">{{ line.lieu }}</td>
+                  <td>
+                    <input
+                      class="observation"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Facultatif"
+                      [maxLength]="maxObservation"
+                      [attr.aria-label]="'Observation pour ' + line.codeBien"
+                      [value]="line.observation"
+                      (input)="setObservation(line.bienId, $event)"
+                    />
+                  </td>
+                  <td class="end">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      matTooltip="Retirer ce bien"
+                      [attr.aria-label]="'Retirer ' + line.codeBien"
+                      (click)="removeLine(line.bienId)"
+                    >
+                      <app-icon name="delete" />
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <footer class="actions">
+      <a mat-stroked-button [routerLink]="backLink()">Annuler</a>
+      <button mat-flat-button type="submit" [disabled]="!canSave()">
+        {{ saving() ? 'Enregistrement…' : editing() ? 'Enregistrer' : 'Créer le brouillon' }}
+      </button>
+    </footer>
+  </form>
+}

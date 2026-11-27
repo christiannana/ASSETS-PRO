@@ -1,0 +1,79 @@
+<section
+  class="run"
+  [class.simulation]="simulation()"
+  [class.failure]="job().statut === 'ECHEC'"
+  role="status"
+  aria-label="Résultat de l’import"
+>
+  <header>
+    <app-icon [name]="icon()" />
+    <div class="heading">
+      <strong>{{ title() }}</strong>
+      <span>
+        Fichier « {{ job().nomFichier }} »
+        @if (createdAt()) {
+          · lancé le {{ createdAt() }}
+        }
+        @if (finishedAt()) {
+          · terminé le {{ finishedAt() }}
+        }
+      </span>
+    </div>
+    <button mat-icon-button type="button" aria-label="Fermer le résultat" (click)="closed.emit()">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  <div class="tags">
+    <app-status-tag [label]="mode().label" [tone]="mode().tone" />
+    <app-status-tag [label]="status().label" [tone]="status().tone" />
+  </div>
+
+  <dl class="figures">
+    <div>
+      <dt>Lignes totales</dt>
+      <dd>{{ job().totalLignes | entier }}</dd>
+    </div>
+    <div>
+      <dt>Lignes ok</dt>
+      <dd>{{ job().lignesOk | entier }}</dd>
+      @if (simulation()) {
+        <small>auraient été créées</small>
+      }
+    </div>
+    <div>
+      <dt>Lignes en erreur</dt>
+      <dd>{{ job().lignesErreur | entier }}</dd>
+    </div>
+  </dl>
+
+  @if (job().rapportErreurs.length > 0) {
+    <div class="detail">
+      <table>
+        <thead>
+          <tr>
+            <th>Ligne</th>
+            <th>Colonne</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (error of job().rapportErreurs; track $index) {
+            <tr>
+              <td class="end">{{ error.ligne === 0 ? '—' : (error.ligne | entier) }}</td>
+              <td class="code">{{ error.colonne }}</td>
+              <td>{{ error.message }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (job().rapportTronque) {
+        <p class="note">
+          Le rapport est tronqué : seules les premières lignes en erreur sont affichées.
+        </p>
+      }
+    </div>
+  } @else if (job().lignesErreur === 0 && job().totalLignes > 0) {
+    <p class="ok">Aucune erreur signalée.</p>
+  }
+</section>

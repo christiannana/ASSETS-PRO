@@ -1,0 +1,184 @@
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="transfer.reload()">Réessayer</button>
+    <a mat-button routerLink="/transferts">Retour à la liste</a>
+  </div>
+} @else if (current(); as t) {
+  <header class="head">
+    <div class="identity">
+      <a class="back" routerLink="/transferts"><app-icon name="arrow_back" /> Transferts</a>
+      <p class="code">{{ t.reference }}</p>
+      <h1>
+        {{ kind(t.type).label }} de {{ t.nombreBiens }} bien{{ t.nombreBiens > 1 ? 's' : '' }}
+      </h1>
+      <div class="tags">
+        @let state = status(t.statut);
+        <app-status-tag [label]="state.label" [tone]="state.tone" />
+        <span class="muted">Demandé le {{ date(t.dateDemande) }}</span>
+      </div>
+    </div>
+    <div class="actions" role="group" aria-label="Actions sur le transfert">
+      @if (canExport()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="exportSheet(t)">
+          <app-icon name="download" />
+          {{ busy() ? 'Export…' : 'Bon de transfert' }}
+        </button>
+      }
+      @for (action of actions(); track action) {
+        @let item = view[action];
+        <button
+          mat-stroked-button
+          type="button"
+          [class.primary]="item.primary"
+          [class.danger]="item.danger"
+          (click)="run(action, t)"
+        >
+          <app-icon [name]="item.icon" />
+          {{ item.label }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false" [dynamicHeight]="false">
+    <mat-tab label="Résumé">
+      <ng-template matTabContent>
+        <div class="summary">
+          <section class="card" aria-labelledby="demande">
+            <h2 id="demande">Demande</h2>
+            <dl>
+              <div class="fact">
+                <dt>Demandeur</dt>
+                <dd>{{ person(t.demandeur) || '—' }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Date de demande</dt>
+                <dd>{{ date(t.dateDemande) }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Validé par</dt>
+                <dd>{{ person(t.valideur) || '—' }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Décision le</dt>
+                <dd>{{ t.dateValidation ? date(t.dateValidation) : '—' }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Exécuté le</dt>
+                <dd>{{ t.dateExecution ? date(t.dateExecution) : '—' }}</dd>
+              </div>
+              @if (t.commentaireValidation) {
+                <div class="fact">
+                  <dt>{{ t.statut === 'REJETE' ? 'Motif du rejet' : 'Commentaire' }}</dt>
+                  <dd>{{ t.commentaireValidation }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+          <section class="card" aria-labelledby="destination">
+            <h2 id="destination">Destination</h2>
+            <dl>
+              <div class="fact">
+                <dt>Type</dt>
+                <dd>{{ kind(t.type).label }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Emplacement</dt>
+                <dd>{{ path(t.emplacementDestination) || '—' }}</dd>
+              </div>
+              <div class="fact">
+                <dt>Service</dt>
+                <dd>
+                  {{
+                    t.serviceDestination
+                      ? t.serviceDestination.code + ' — ' + t.serviceDestination.nom
+                      : '—'
+                  }}
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>Responsable</dt>
+                <dd>{{ person(t.responsableDestination) || '—' }}</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="card wide" aria-labelledby="motif">
+            <h2 id="motif">Motif</h2>
+            <p class="reason">{{ t.motif || '—' }}</p>
+          </section>
+        </div>
+      </ng-template>
+    </mat-tab>
+    <mat-tab [label]="'Biens (' + t.lignes.length + ')'">
+      <ng-template matTabContent>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Désignation</th>
+                <th>Statut</th>
+                <th>Lieu de départ</th>
+                <th>Service de départ</th>
+                <th>Responsable de départ</th>
+                <th>État au départ</th>
+                <th>Observation</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of t.lignes; track line.id) {
+                <tr>
+                  <td class="mono">
+                    @if (canOpenAsset()) {
+                      <a [routerLink]="['/biens', line.bien.id]">{{ line.bien.codeBien }}</a>
+                    } @else {
+                      {{ line.bien.codeBien }}
+                    }
+                  </td>
+                  <td>{{ line.bien.designation }}</td>
+                  <td>
+                    @let assetState = assetStatus(line.bien.statut);
+                    <app-status-tag [label]="assetState.label" [tone]="assetState.tone" />
+                  </td>
+                  <td>{{ path(line.emplacementSource) || '—' }}</td>
+                  <td>{{ line.serviceSource ? line.serviceSource.nom : '—' }}</td>
+                  <td>{{ person(line.responsableSource) || '—' }}</td>
+                  <td>
+                    @if (line.etatAuDepart) {
+                      @let shape = condition(line.etatAuDepart);
+                      <app-status-tag [label]="shape.label" [tone]="shape.tone" />
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td>{{ line.observation || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </ng-template>
+    </mat-tab>
+    @if (showDocuments()) {
+      <mat-tab label="Documents">
+        <ng-template matTabContent>
+          <app-documents-panel
+            [path]="'/transferts/' + t.id"
+            subject="ce transfert"
+            [canAddHere]="canAttach()"
+            [canRemoveHere]="canDetach()"
+            frozenNote="Ce transfert est annulé : on ne peut plus lui ajouter de document."
+          />
+        </ng-template>
+      </mat-tab>
+    }
+  </mat-tab-group>
+} @else {
+  <div class="skeleton-block" role="status" aria-label="Chargement de la fiche">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+}

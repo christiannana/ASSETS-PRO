@@ -1,0 +1,72 @@
+@if (outcome(); as current) {
+  @switch (current.kind) {
+    @case ('info') {
+      <p class="info" role="status"><app-icon name="error" /> {{ current.message }}</p>
+    }
+    @case ('error') {
+      <div class="banner" role="alert">
+        <app-icon name="error" />
+        <span>{{ current.message }}</span>
+        <button mat-stroked-button type="button" (click)="result.reload()">Réessayer</button>
+      </div>
+    }
+    @case ('plan') {
+      <section class="summary" aria-label="Paramètres du plan">
+        <div><span>Mode</span><strong>{{ mode(current.plan.mode) }}</strong></div>
+        <div><span>Durée</span><strong>{{ current.plan.dureeMois }} mois</strong></div>
+        <div><span>Début</span><strong>{{ date(current.plan.debutAmortissement) }}</strong></div>
+        <div><span>Base amortissable</span><strong>{{ current.plan.baseAmortissable | montant }} {{ asset().devise }}</strong></div>
+        <div><span>Prorata</span><strong>{{ current.plan.prorata === 'JOUR' ? 'Au jour' : 'Au mois' }}</strong></div>
+      </section>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Exercice</th>
+              <th>Période</th>
+              <th class="end">Dotation</th>
+              <th class="end">Cumul</th>
+              <th class="end">Valeur nette comptable</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of current.plan.plan; track row.exercice) {
+              <tr>
+                <td>{{ row.exercice }}</td>
+                <td class="nowrap">
+                  @if (row.dateDebutPeriode && row.dateFinPeriode) {
+                    {{ date(row.dateDebutPeriode) }} → {{ date(row.dateFinPeriode) }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="end">{{ row.dotation | montant }}</td>
+                <td class="end">{{ row.cumulAmortissements | montant }}</td>
+                <td class="end">{{ row.valeurNetteComptable | montant }}</td>
+                <td>
+                  @let state = line(row.statut);
+                  <app-status-tag [label]="state.label" [tone]="state.tone" />
+                  @if (row.ecart) {
+                    <span class="gap">
+                      <app-status-tag label="Écart" tone="warning" />
+                      @if (row.enregistre; as saved) {
+                        <span class="saved">
+                          Enregistré : dotation {{ saved.dotation | montant }} · cumul
+                          {{ saved.cumulAmortissements | montant }} · VNC
+                          {{ saved.valeurNetteComptable | montant }}
+                        </span>
+                      }
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+} @else if (result.isLoading()) {
+  <p class="muted" role="status">Chargement du plan…</p>
+}

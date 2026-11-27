@@ -1,0 +1,128 @@
+@if (mobileOpen()) {
+  <button
+    type="button"
+    class="backdrop"
+    aria-label="Fermer le menu"
+    (click)="closeMobile()"
+  ></button>
+}
+
+<aside class="sidebar" [class.is-collapsed]="collapsed()" [class.is-open]="mobileOpen()">
+  <div class="brand">
+    <img ngSrc="/brand/logo.png" width="32" height="32" alt="" />
+    @if (!collapsed()) {
+      <span>ASSETS PRO</span>
+    }
+  </div>
+
+  <nav aria-label="Navigation principale">
+    @for (group of groups(); track group.label + $index) {
+      @if (group.label && !collapsed()) {
+        <p class="group">{{ group.label }}</p>
+      }
+      @for (item of group.items; track item.route) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: item.route === '/' }"
+          [matTooltip]="collapsed() ? item.label : ''"
+          matTooltipPosition="right"
+          [attr.aria-label]="collapsed() ? item.label : null"
+          (click)="closeMobile()"
+        >
+          <app-icon [name]="item.icon" />
+          @if (!collapsed()) {
+            <span>{{ item.label }}</span>
+          }
+        </a>
+      }
+    }
+  </nav>
+
+  <button
+    mat-icon-button
+    type="button"
+    class="collapse"
+    [attr.aria-expanded]="!collapsed()"
+    [matTooltip]="collapsed() ? 'Déplier le menu' : 'Replier le menu'"
+    [attr.aria-label]="collapsed() ? 'Déplier le menu' : 'Replier le menu'"
+    (click)="toggleCollapsed()"
+  >
+    <app-icon [name]="collapsed() ? 'chevron_right' : 'chevron_left'" />
+  </button>
+</aside>
+
+<div class="workspace">
+  <header class="topbar">
+    <button
+      mat-icon-button
+      type="button"
+      class="menu-button"
+      matTooltip="Ouvrir le menu"
+      aria-label="Ouvrir le menu"
+      (click)="toggleMobile()"
+    >
+      <app-icon name="menu" />
+    </button>
+
+    @if (session.has('biens:read')) {
+      <app-scan-box />
+    }
+
+    <div class="topbar-end">
+      @if (site.multiple()) {
+        <mat-form-field class="site-select" appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            aria-label="Site de travail"
+            [value]="site.siteId() ?? allSites"
+            (valueChange)="selectSite($event)"
+          >
+            <mat-option [value]="allSites">Tous mes sites</mat-option>
+            @for (item of site.sites(); track item.id) {
+              <mat-option [value]="item.id">{{ item.nom }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else if (site.single(); as only) {
+        <span class="site-text" matTooltip="Votre site de rattachement">
+          <app-icon name="location_on" />
+          {{ only.nom }}
+        </span>
+      }
+
+      @if (session.me()) {
+        <button
+          type="button"
+          class="account"
+          [matMenuTriggerFor]="accountMenu"
+          aria-label="Menu du compte"
+        >
+          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <span class="identity">
+            <span class="name">{{ fullName() }}</span>
+            <span class="role">{{ mainRole() }}</span>
+          </span>
+          <app-icon name="expand_more" />
+        </button>
+        <mat-menu #accountMenu="matMenu" xPosition="before">
+          <a mat-menu-item routerLink="/compte/mot-de-passe">
+            <app-icon name="lock" />
+            <span>Mot de passe</span>
+          </a>
+          <button mat-menu-item type="button" (click)="logout()">
+            <app-icon name="logout" />
+            <span>Se déconnecter</span>
+          </button>
+        </mat-menu>
+      } @else if (session.authenticated()) {
+        <button type="button" class="signin" (click)="logout()">Se déconnecter</button>
+      } @else {
+        <a class="signin" routerLink="/connexion">Se connecter</a>
+      }
+    </div>
+  </header>
+  <main class="content">
+    <app-breadcrumb />
+    <router-outlet />
+  </main>
+</div>

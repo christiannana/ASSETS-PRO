@@ -1,0 +1,18 @@
+section {
+  max-width: 28rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+p {
+  color: #5c6b7a;
+}
+
+a {
+  color: #0f6cbd;
+  font-weight: 600;
+}

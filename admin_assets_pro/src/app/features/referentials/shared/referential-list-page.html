@@ -1,0 +1,197 @@
+<mat-sidenav-container class="container" [hasBackdrop]="true">
+  <mat-sidenav
+    class="drawer"
+    position="end"
+    mode="over"
+    [style.width.px]="drawerWidth()"
+    [opened]="drawerOpen()"
+    (openedChange)="drawerOpen.set($event)"
+    (closed)="onDrawerClosed()"
+  >
+    @if (drawer(); as current) {
+      <ng-container *ngComponentOutlet="current.form; injector: current.injector" />
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content class="page">
+    <app-page-header [title]="config().title" [subtitle]="config().subtitle">
+      @if (canCreate()) {
+        <button mat-flat-button type="button" (click)="openCreate()">
+          <app-icon name="add" />
+          Nouveau
+        </button>
+      }
+    </app-page-header>
+
+    <div class="filters">
+      <mat-form-field class="search" appearance="outline" subscriptSizing="dynamic">
+        <app-icon matPrefix name="search" />
+        <input
+          matInput
+          type="search"
+          placeholder="Rechercher"
+          aria-label="Rechercher"
+          autocomplete="off"
+          [value]="searchText()"
+          (input)="onSearch($event)"
+        />
+      </mat-form-field>
+      @for (filter of config().filters; track filter.key) {
+        <app-filter-select
+          [def]="filter"
+          [values]="filters()"
+          (changed)="setFilter(filter.key, $event)"
+        />
+      }
+      @if (hasFilters()) {
+        <button mat-button type="button" (click)="clearFilters()">Effacer</button>
+      }
+    </div>
+
+    @if (errorLine(); as message) {
+      <div class="banner" role="alert">
+        <app-icon name="error" />
+        <span>{{ message }}</span>
+        <button mat-stroked-button type="button" (click)="reload()">
+          <app-icon name="refresh" />
+          Réessayer
+        </button>
+      </div>
+    } @else if (list.isLoading() && !page()) {
+      <div class="skeleton-block" role="status" aria-label="Chargement de la liste">
+        <span class="skeleton"></span>
+        <span class="skeleton"></span>
+        <span class="skeleton short"></span>
+      </div>
+    } @else if (rows().length === 0) {
+      <div class="empty">
+        @if (hasFilters()) {
+          <p>Aucun résultat pour ces filtres.</p>
+          <button mat-stroked-button type="button" (click)="clearFilters()">Effacer les filtres</button>
+        } @else {
+          <p>Aucun élément pour le moment.</p>
+          @if (canCreate()) {
+            <button mat-flat-button type="button" (click)="openCreate()">
+              <app-icon name="add" />
+              Nouveau
+            </button>
+          }
+        }
+      </div>
+    } @else {
+      <div class="table-wrap" [class.is-loading]="list.isLoading()">
+        <table mat-table [dataSource]="rows()" matSort (matSortChange)="onSort($event)">
+          @for (column of config().columns; track column.key) {
+            <ng-container [matColumnDef]="column.key">
+              @if (column.sort) {
+                <th mat-header-cell *matHeaderCellDef [mat-sort-header]="column.sort" [class.end]="column.align === 'end'">
+                  {{ column.label }}
+                </th>
+              } @else {
+                <th mat-header-cell *matHeaderCellDef [class.end]="column.align === 'end'">{{ column.label }}</th>
+              }
+              <td mat-cell *matCellDef="let row" [class.end]="column.align === 'end'">
+                @let cell = column.cell(row, labelOf);
+                @if ('tag' in cell) {
+                  <app-status-tag [label]="cell.tag.label" [tone]="cell.tag.tone" />
+                } @else {
+                  <span [class.muted]="cell.muted">{{ cell.text }}</span>
+                }
+              </td>
+            </ng-container>
+          }
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="end"><span class="sr-only">Actions</span></th>
+            <td mat-cell *matCellDef="let row" class="end actions">
+              @if (isDeleted(row)) {
+                @if (canRestore()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    matTooltip="Restaurer"
+                    aria-label="Restaurer"
+                    (click)="restore(row)"
+                  >
+                    <app-icon name="restore" />
+                  </button>
+                }
+              } @else {
+              @for (action of rowActions(); track action.id) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matTooltip]="action.label"
+                  [attr.aria-label]="action.label"
+                  (click)="openAction(action, row)"
+                >
+                  <app-icon [name]="action.icon" />
+                </button>
+              }
+              @for (command of commandsFor(row); track command.id) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matTooltip]="command.label"
+                  [attr.aria-label]="command.label"
+                  (click)="runCommand(command, row)"
+                >
+                  <app-icon [name]="command.icon" />
+                </button>
+              }
+              @if (config().viewable && !canUpdate()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Voir"
+                  aria-label="Voir"
+                  (click)="openView(row)"
+                >
+                  <app-icon name="account_tree" />
+                </button>
+              }
+              @if (canUpdate()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Modifier"
+                  aria-label="Modifier"
+                  (click)="openEdit(row)"
+                >
+                  <app-icon name="edit" />
+                </button>
+              }
+              @if (canDeleteRow(row)) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Supprimer"
+                  aria-label="Supprimer"
+                  (click)="remove(row)"
+                >
+                  <app-icon name="delete" />
+                </button>
+              }
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns(); sticky: true"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns()"
+            [class.deleted]="isDeleted(row)"
+          ></tr>
+        </table>
+      </div>
+      <mat-paginator
+        [length]="total()"
+        [pageSize]="pageSize()"
+        [pageIndex]="pageIndex()"
+        [pageSizeOptions]="pageSizes"
+        [showFirstLastButtons]="true"
+        (page)="onPage($event)"
+      />
+    }
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,0 +1,99 @@
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="reload()">Réessayer</button>
+  </div>
+} @else if (data(); as p) {
+  <div class="layout">
+    <section class="card wide" aria-labelledby="couverture">
+      <h2 id="couverture">Couverture</h2>
+      @if (p.total === 0) {
+        <p class="muted">Aucun bien à inventorier dans cette campagne.</p>
+      } @else {
+        <div class="global">
+          <app-progress-bar [value]="p.tauxCouverture" label="Couverture de la campagne" />
+          <p class="figure">
+            <strong>{{ p.tauxCouverture }} %</strong>
+            <span class="muted"
+              >{{ p.traitees }} bien{{ p.traitees > 1 ? 's' : '' }} traité{{
+                p.traitees > 1 ? 's' : ''
+              }}
+              sur {{ p.total }}</span
+            >
+          </p>
+        </div>
+      }
+      <ul class="statuses" aria-label="Lignes par statut">
+        @for (item of statuses(); track item.status) {
+          <li>
+            <app-status-tag [label]="item.label" [tone]="item.tone" />
+            <span class="count">{{ item.count }}</span>
+          </li>
+        }
+      </ul>
+      @if (p.surplus > 0) {
+        <p class="muted">
+          Le surplus (codes scannés qui ne correspondent à aucun bien attendu) n’entre pas dans la
+          couverture.
+        </p>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="zones">
+      <h2 id="zones">Par zone</h2>
+      @if (p.parZone.length === 0) {
+        <p class="muted">Aucune zone à afficher.</p>
+      } @else {
+        <ul class="bars">
+          @for (zone of p.parZone; track zone.zone?.id ?? 'sans-zone') {
+            <li>
+              <div class="bar-head">
+                <span>{{ zone.zone ? zone.zone.code + ' — ' + zone.zone.nom : 'Sans zone' }}</span>
+                <span class="muted"
+                  >{{ zone.traitees }} / {{ zone.total }} · {{ zone.tauxCouverture }} %</span
+                >
+              </div>
+              <app-progress-bar
+                [value]="zone.tauxCouverture"
+                [label]="'Couverture de ' + (zone.zone?.nom ?? 'la zone')"
+              />
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="agents">
+      <h2 id="agents">Par agent</h2>
+      @if (p.parAgent.length === 0) {
+        <p class="muted">Aucun agent affecté ni scan enregistré.</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th class="end">Scans</th>
+              <th>Dernier scan</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (agent of p.parAgent; track agent.agent?.id ?? $index) {
+              <tr>
+                <td>{{ person(agent.agent) }}</td>
+                <td class="end">{{ agent.scans }}</td>
+                <td class="muted">{{ agent.dernierScan ? date(agent.dernierScan) : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="skeleton-block" role="status" aria-label="Chargement de l’avancement">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+}

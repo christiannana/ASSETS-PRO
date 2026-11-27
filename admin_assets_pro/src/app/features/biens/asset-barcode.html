@@ -1,0 +1,40 @@
+<section class="card" aria-label="Code-barres actif">
+  <h2>Code-barres actif</h2>
+  @if (issued() ?? active(); as code) {
+    <p class="value">{{ code.valeur }}</p>
+    <p class="type">Type : {{ code.type }}</p>
+  } @else {
+    <p class="none">Ce bien n’a pas de code-barres actif.</p>
+  }
+
+  @if (imageUrl(); as url) {
+    <img class="image" [src]="url" [alt]="'Code-barres ' + (issued()?.valeur ?? '')" />
+  } @else if (imageError()) {
+    <p class="error" role="alert">{{ imageError() }}</p>
+  } @else if (active() && !issued()) {
+    <p class="hint">
+      L’image n’est disponible qu’après la génération ou le remplacement du code depuis cet onglet : l’API ne donne
+      pas l’identifiant du code actif dans la fiche du bien.
+    </p>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  @if (canIssue()) {
+    <div class="actions">
+      @if (active()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="replace()">
+          <app-icon name="qr_code_scanner" />
+          Remplacer le code-barres
+        </button>
+      } @else {
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="issue()">
+          <app-icon name="qr_code_scanner" />
+          {{ busy() ? 'Génération…' : 'Générer un code-barres' }}
+        </button>
+      }
+    </div>
+  }
+</section>

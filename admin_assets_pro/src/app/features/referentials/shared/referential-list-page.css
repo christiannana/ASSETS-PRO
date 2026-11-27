@@ -1,0 +1,165 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.container {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
+
+.drawer {
+  width: 440px;
+  max-width: 100vw;
+  border-radius: 8px 0 0 8px;
+  background: #fff;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.search {
+  width: 260px;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px 8px 0 0;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: opacity 120ms;
+}
+
+.table-wrap.is-loading {
+  opacity: 0.6;
+}
+
+table {
+  width: 100%;
+  background: #fff;
+}
+
+.mat-mdc-row,
+.mat-mdc-header-row {
+  height: 40px;
+}
+
+th.mat-mdc-header-cell {
+  color: #5c6b7a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+td.mat-mdc-cell {
+  font-size: 14px;
+}
+
+.mat-mdc-row:hover {
+  background: #f4f7fb;
+}
+
+.end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.muted {
+  color: #5c6b7a;
+}
+
+mat-paginator {
+  border: 1px solid #e4eaf1;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 16px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.empty p {
+  margin: 0;
+  color: #5c6b7a;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid #f1c3cc;
+  border-radius: 8px;
+  background: #fbe6ea;
+  color: #a52640;
+}
+
+.banner span {
+  flex: 1;
+}
+
+.skeleton-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e4eaf1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.skeleton {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: #eceff3;
+}
+
+.skeleton.short {
+  width: 40%;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .search {
+    width: 100%;
+  }
+}

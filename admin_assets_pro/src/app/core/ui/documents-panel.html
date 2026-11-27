@@ -1,0 +1,112 @@
+@if (canAdd()) {
+  <section class="card upload" aria-label="Ajouter un document">
+    <h2>Ajouter un document</h2>
+    <div class="row">
+      <div class="file">
+        <input #picker type="file" hidden [accept]="accept" (change)="onFile($event)" />
+        <button mat-stroked-button type="button" (click)="picker.click()">
+          <app-icon name="upload" />
+          Choisir un fichier
+        </button>
+        <span class="file-name" [class.muted]="!file()">
+          @if (file(); as chosen) {
+            {{ chosen.name }} ({{ size(chosen.size) }})
+          } @else {
+            Aucun fichier choisi
+          }
+        </span>
+      </div>
+      <app-select-field
+        class="type"
+        [field]="uploadForm.typeDocument"
+        label="Type"
+        [options]="typeOptions"
+      />
+      <app-text-field
+        class="description"
+        [field]="uploadForm.description"
+        label="Description (facultatif)"
+      />
+      <button mat-flat-button type="button" [disabled]="!file() || uploading()" (click)="upload()">
+        {{ uploading() ? 'Envoi…' : 'Ajouter' }}
+      </button>
+    </div>
+    <p class="hint">
+      Formats acceptés : PDF, JPG, PNG, DOCX, XLSX.
+      @if (maxMegabytes.value(); as max) {
+        Taille maximale : {{ max }} Mo.
+      }
+    </p>
+    @if (uploadError()) {
+      <p class="error" role="alert">{{ uploadError() }}</p>
+    }
+  </section>
+} @else if (showFrozenNote()) {
+  <p class="frozen" role="status">{{ frozenNote() }}</p>
+}
+
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="documents.reload()">Réessayer</button>
+  </div>
+} @else if (documents.isLoading() && !documents.value()) {
+  <p class="muted" role="status">Chargement des documents…</p>
+} @else if (rows().length === 0) {
+  <p class="empty">Aucun document pour {{ subject() }}.</p>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fichier</th>
+          <th>Type</th>
+          <th>Taille</th>
+          <th>Description</th>
+          <th>Ajouté le</th>
+          <th class="end"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (document of rows(); track document.id) {
+          <tr>
+            <td>{{ document.nomOriginal }}</td>
+            <td>
+              @let kind = type(document.typeDocument);
+              <app-status-tag [label]="kind.label" [tone]="kind.tone" />
+            </td>
+            <td>{{ size(document.tailleOctets) }}</td>
+            <td>{{ document.description || '—' }}</td>
+            <td>{{ date(document.createdAt) }}</td>
+            <td class="end">
+              @if (canDownload()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Télécharger"
+                  [attr.aria-label]="'Télécharger ' + document.nomOriginal"
+                  [disabled]="busyId() === document.id"
+                  (click)="download(document)"
+                >
+                  <app-icon name="download" />
+                </button>
+              }
+              @if (canRemove()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matTooltip]="'Retirer de ' + subject()"
+                  [attr.aria-label]="'Retirer ' + document.nomOriginal"
+                  (click)="remove(document)"
+                >
+                  <app-icon name="link_off" />
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

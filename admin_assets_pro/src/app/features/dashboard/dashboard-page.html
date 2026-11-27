@@ -1,0 +1,104 @@
+<header class="page-header">
+  <h1>Tableau de bord</h1>
+  <p class="scope">
+    @if (scopeLabel(); as name) {
+      Site : {{ name }}
+    } @else {
+      Ensemble de votre périmètre
+    }
+  </p>
+</header>
+
+@if (stats.isLoading() && !stats.hasValue()) {
+  <div class="skeleton-block" role="status" aria-label="Chargement des statistiques">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+} @else if (errorMessage(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="reload()">
+      <app-icon name="refresh" />
+      Réessayer
+    </button>
+  </div>
+} @else if (stats.value(); as data) {
+  @if (data.total === 0) {
+    <div class="panel empty">
+      <p>Aucun bien dans votre périmètre pour le moment.</p>
+    </div>
+  } @else {
+    <section class="figures panel" aria-label="Chiffres clés">
+      <div class="figure">
+        <span class="figure-label">Biens</span>
+        <span class="figure-value">{{ data.total | entier }}</span>
+        <a class="figure-link" routerLink="/biens">Voir la liste <app-icon name="arrow_forward" /></a>
+      </div>
+      <div class="figure">
+        <span class="figure-label">Valeur d'acquisition</span>
+        @for (item of data.valeurs; track item.devise) {
+          <span class="figure-value amount">
+            {{ item.valeurAcquisition | montant }} <small>{{ item.devise }}</small>
+          </span>
+        }
+      </div>
+      <div class="figure">
+        <span class="figure-label">Valeur nette comptable</span>
+        @for (item of data.valeurs; track item.devise) {
+          <span class="figure-value amount">
+            {{ item.vnc | montant }} <small>{{ item.devise }}</small>
+          </span>
+        }
+        @if (data.biensSansCalculAmortissement > 0) {
+          <span class="figure-note">
+            {{ data.biensSansCalculAmortissement | entier }} bien(s) sans amortissement calculé : leur valeur
+            d'acquisition est comptée.
+          </span>
+        }
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="statut-title">
+      <h2 id="statut-title">Répartition par statut</h2>
+      <ul class="status-list">
+        @for (row of rows(); track row.statut) {
+          <li>
+            <a [routerLink]="['/biens']" [queryParams]="{ statut: row.statut }" class="status-row">
+              <app-status-tag [label]="row.label" [tone]="row.tone" />
+              <span class="bar" aria-hidden="true"><span [style.width.%]="row.part"></span></span>
+              <span class="count">{{ row.nombre | entier }}</span>
+              <span class="share">{{ row.part }} %</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <div class="split">
+      <section class="panel" aria-labelledby="famille-title">
+        <h2 id="famille-title">Par famille</h2>
+        <ul class="plain-list">
+          @for (item of families(); track item.id) {
+            <li>
+              <span>{{ item.libelle }}</span>
+              <span class="count">{{ item.nombre | entier }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+      <section class="panel" aria-labelledby="site-title">
+        <h2 id="site-title">Par site</h2>
+        <ul class="plain-list">
+          @for (item of sites(); track item.id) {
+            <li>
+              <span>{{ item.nom }} <small>{{ item.code }}</small></span>
+              <span class="count">{{ item.nombre | entier }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+}

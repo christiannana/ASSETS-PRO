@@ -1,0 +1,140 @@
+<div class="layout">
+  <form class="card" novalidate (submit)="$event.preventDefault(); submit()">
+    <h2>Scanner un bien</h2>
+    <p class="note">
+      Saisissez ou scannez le code, puis indiquez où se trouve le bien. Le lieu reste choisi d’un
+      scan à l’autre.
+    </p>
+
+    @if (lines().length > 0) {
+      <div class="banner" role="alert">
+        <app-icon name="error" />
+        <span>
+          @for (line of lines(); track $index) {
+            <span class="line">{{ line }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    <div class="code-field">
+      <app-text-field
+        [field]="scanForm.code"
+        label="Code du bien"
+        hint="Code-barres ou code du bien."
+      />
+    </div>
+
+    <div class="grid">
+      <app-select-field
+        [field]="scanForm.siteId"
+        label="Site constaté"
+        [options]="sites()"
+        emptyLabel="Choisir un site"
+      />
+      <app-select-field
+        [field]="scanForm.localisationId"
+        label="Localisation"
+        [options]="localisations()"
+        emptyLabel="Choisir"
+      />
+      <app-select-field
+        [field]="scanForm.zoneId"
+        label="Zone"
+        [options]="zones()"
+        emptyLabel="Choisir"
+      />
+      <app-select-field
+        [field]="scanForm.emplacementId"
+        label="Emplacement constaté *"
+        [options]="emplacements()"
+        emptyLabel="Choisir"
+      />
+      <app-select-field
+        [field]="scanForm.etat"
+        label="État constaté"
+        [options]="conditions"
+        emptyLabel="Ne pas préciser"
+      />
+    </div>
+
+    <div class="wide">
+      <app-text-field
+        [field]="scanForm.commentaire"
+        label="Commentaire (facultatif)"
+        [multiline]="true"
+      />
+    </div>
+
+    <div class="photo">
+      <label class="photo-label" for="scan-photo">Photo (facultative, JPEG ou PNG)</label>
+      <div class="photo-row">
+        <input
+          #photoInput
+          id="scan-photo"
+          type="file"
+          accept="image/jpeg,image/png"
+          (change)="pickPhoto($event)"
+        />
+        @if (photo()) {
+          <button mat-button type="button" (click)="clearPhoto(photoInput)">
+            Retirer la photo
+          </button>
+        }
+      </div>
+      @if (photoError()) {
+        <p class="inline-error" role="alert">{{ photoError() }}</p>
+      }
+    </div>
+
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="!canScan()">
+        <app-icon name="qr_code_scanner" />
+        {{ pending() ? 'Enregistrement…' : 'Enregistrer le scan' }}
+      </button>
+    </div>
+
+    @if (last(); as outcome) {
+      <section class="outcome" aria-live="polite" aria-label="Résultat du dernier scan">
+        <div class="outcome-head">
+          @let state = lineStatus(outcome.result.ligne.statutLigne);
+          <app-status-tag [label]="state.label" [tone]="state.tone" />
+          <strong class="mono">{{ outcome.code }}</strong>
+        </div>
+        @if (outcome.result.bien; as asset) {
+          <p class="designation">{{ asset.designation }}</p>
+          <p class="meta">
+            {{ asset.codeBien }} ·
+            @let assetState = assetStatus(asset.statut);
+            {{ assetState.label }}
+          </p>
+        }
+        <p class="explain">{{ lastText() }}</p>
+        @for (warning of lastWarnings(); track $index) {
+          <p class="warning">
+            <app-icon name="error" />
+            {{ warning }}
+          </p>
+        }
+      </section>
+    }
+  </form>
+
+  <section class="card" aria-labelledby="history">
+    <h2 id="history">Derniers scans</h2>
+    @if (history().length === 0) {
+      <p class="note">Les scans de cette session s’affichent ici.</p>
+    } @else {
+      <ul class="history">
+        @for (item of history(); track item.result.ligne.id + item.result.ligne.scanneLe) {
+          <li>
+            @let state = lineStatus(item.result.ligne.statutLigne);
+            <app-status-tag [label]="state.label" [tone]="state.tone" />
+            <span class="mono">{{ item.code }}</span>
+            <span class="muted">{{ item.place }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

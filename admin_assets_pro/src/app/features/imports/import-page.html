@@ -1,0 +1,116 @@
+<app-page-header
+  title="Import de biens"
+  subtitle="Téléchargez le modèle, simulez, puis exécutez. Les exports restent sur les écrans Biens, Amortissements, Transferts et Inventaires."
+>
+  @if (canImport()) {
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="downloading()"
+      (click)="downloadTemplate()"
+    >
+      <app-icon name="download" />
+      Télécharger le modèle
+    </button>
+  }
+</app-page-header>
+
+@if (canExportOnly()) {
+  <section class="export-only" role="status">
+    <p>
+      Votre compte peut exporter, mais pas importer. Pour exporter, utilisez les boutons Excel sur
+      <a routerLink="/biens">Biens</a>, <a routerLink="/amortissements">Amortissements</a>,
+      <a routerLink="/transferts">Transferts</a>
+      ou
+      <a routerLink="/inventaires">Inventaires</a>.
+    </p>
+  </section>
+}
+
+@if (canImport()) {
+  <section class="card" aria-label="Lancer un import">
+    <h2>Lancer un import</h2>
+    <p class="hint">
+      Commencez toujours par une simulation : les contrôles sont les mêmes, aucun bien n’est créé.
+      Sans l’option « Import partiel », une seule ligne en erreur annule toute l’exécution.
+    </p>
+
+    <div class="file-row">
+      <label class="file">
+        <span>Fichier Excel (.xlsx)</span>
+        <input
+          #fileInput
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          (change)="onFile($event)"
+        />
+      </label>
+      @if (file(); as chosen) {
+        <span class="file-name">{{ chosen.name }}</span>
+        <button mat-button type="button" (click)="clearFile(fileInput)">Retirer</button>
+      }
+    </div>
+
+    <mat-radio-group
+      class="modes"
+      [value]="mode()"
+      (change)="mode.set($event.value)"
+      aria-label="Mode d’import"
+    >
+      <mat-radio-button value="SIMULATION">Simulation (rien n’est créé)</mat-radio-button>
+      <mat-radio-button value="EXECUTION">Exécution (crée les biens)</mat-radio-button>
+    </mat-radio-group>
+
+    <div class="flags">
+      <mat-checkbox [checked]="partiel()" (change)="partiel.set($event.checked)">
+        Import partiel (garder les lignes valides malgré les erreurs)
+      </mat-checkbox>
+      <mat-checkbox
+        [checked]="genererCodesBarres()"
+        (change)="genererCodesBarres.set($event.checked)"
+      >
+        Générer les codes-barres (coché par défaut)
+      </mat-checkbox>
+    </div>
+
+    <div class="actions">
+      <button mat-flat-button type="button" [disabled]="!file() || busy()" (click)="launch()">
+        <app-icon name="play_arrow" />
+        Lancer
+      </button>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Ouvrir un job">
+    <h2>Ouvrir un job</h2>
+    <p class="hint">
+      Relisez le résultat d’un import déjà lancé (le vôtre, ou n’importe lequel si vous êtes
+      administrateur sans périmètre restreint).
+    </p>
+    <div class="job-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="job-id">
+        <mat-label>Identifiant du job</mat-label>
+        <input
+          matInput
+          [value]="jobIdInput()"
+          (input)="jobIdInput.set($any($event.target).value)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <mat-hint>UUID renvoyé après un import</mat-hint>
+      </mat-form-field>
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="openJob()">
+        <app-icon name="visibility" />
+        Ouvrir ce job
+      </button>
+    </div>
+  </section>
+}
+
+@if (formError()) {
+  <p class="error" role="alert">{{ formError() }}</p>
+}
+
+@if (job(); as current) {
+  <app-import-result-panel [job]="current" (closed)="job.set(null)" />
+}

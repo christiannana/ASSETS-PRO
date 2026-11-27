@@ -1,0 +1,81 @@
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="asset.reload()">Réessayer</button>
+    <a mat-button routerLink="/biens">Retour à la liste</a>
+  </div>
+} @else if (current(); as bien) {
+  <header class="head">
+    <div class="identity">
+      <a class="back" routerLink="/biens"><app-icon name="arrow_back" /> Biens</a>
+      <p class="code">{{ bien.codeBien }}</p>
+      <h1>{{ bien.designation }}</h1>
+      <div class="tags">
+        @let state = status(bien.statut);
+        @let shape = condition(bien.etat);
+        <app-status-tag [label]="state.label" [tone]="state.tone" />
+        <app-status-tag [label]="shape.label" [tone]="shape.tone" />
+        <span class="value">{{ bien.valeurAcquisition | montant }} {{ bien.devise }}</span>
+      </div>
+    </div>
+    <div class="actions">
+      @if (canEdit()) {
+        <a mat-flat-button [routerLink]="['/biens', bien.id, 'modifier']">
+          <app-icon name="edit" />
+          Modifier
+        </a>
+      }
+      @if (canExit()) {
+        <button mat-stroked-button type="button" (click)="openExit(bien)">
+          <app-icon name="exit_to_app" />
+          Sortie
+        </button>
+      }
+      @if (canCancelExit()) {
+        <button mat-stroked-button type="button" (click)="cancelExit(bien)">
+          <app-icon name="undo" />
+          Annuler la sortie
+        </button>
+      }
+    </div>
+  </header>
+
+  <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false" [dynamicHeight]="false">
+    <mat-tab label="Résumé">
+      <ng-template matTabContent>
+        <app-asset-summary [asset]="bien" />
+      </ng-template>
+    </mat-tab>
+    @if (showDocuments()) {
+      <mat-tab label="Documents">
+        <ng-template matTabContent>
+          <app-documents-panel [path]="'/biens/' + bien.id" subject="ce bien" />
+        </ng-template>
+      </mat-tab>
+    }
+    <mat-tab label="Code-barres">
+      <ng-template matTabContent>
+        <app-asset-barcode [asset]="bien" (changed)="asset.reload()" />
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Historique">
+      <ng-template matTabContent>
+        <app-asset-history [asset]="bien" />
+      </ng-template>
+    </mat-tab>
+    @if (showPlan()) {
+      <mat-tab label="Plan d’amortissement">
+        <ng-template matTabContent>
+          <app-asset-plan [asset]="bien" />
+        </ng-template>
+      </mat-tab>
+    }
+  </mat-tab-group>
+} @else {
+  <div class="skeleton-block" role="status" aria-label="Chargement de la fiche">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+}

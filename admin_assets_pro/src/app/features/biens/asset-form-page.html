@@ -1,0 +1,196 @@
+<app-page-header [title]="title()" [subtitle]="editing() ? 'Seuls les champs modifiés sont envoyés.' : 'Le code du bien est attribué par l’application à l’enregistrement.'">
+  <a mat-stroked-button [routerLink]="backLink()">
+    <app-icon name="arrow_back" />
+    Retour
+  </a>
+</app-page-header>
+
+@if (editing() && loadError(); as message) {
+  <div class="banner danger" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="asset.reload()">
+      <app-icon name="refresh" />
+      Réessayer
+    </button>
+  </div>
+} @else if (editing() && !original()) {
+  <div class="skeleton-block" role="status" aria-label="Chargement du bien">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+} @else {
+  <form class="form" novalidate (submit)="$event.preventDefault(); save()">
+    @if (isExited()) {
+      <div class="banner warning" role="alert">
+        <app-icon name="error" />
+        <span>Ce bien est sorti du patrimoine : il ne peut plus être modifié.</span>
+      </div>
+    }
+    @if (conflict()) {
+      <div class="banner warning" role="alert">
+        <app-icon name="error" />
+        <span>
+          Ce bien a été modifié par quelqu’un d’autre depuis l’ouverture de cette page. Rechargez-le pour voir ses
+          valeurs actuelles : vos saisies non enregistrées seront perdues.
+        </span>
+        <button mat-stroked-button type="button" (click)="reloadAfterConflict()">
+          <app-icon name="refresh" />
+          Recharger le bien
+        </button>
+      </div>
+    }
+    @if (lines().length > 0) {
+      <div class="banner danger" role="alert">
+        <app-icon name="error" />
+        <span>
+          @for (line of lines(); track $index) {
+            <span class="line">{{ line }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    <section class="card" aria-labelledby="identite">
+      <h2 id="identite">Identité</h2>
+      <div class="grid">
+        <div class="wide">
+          <app-text-field [field]="assetForm.designation" label="Désignation" />
+        </div>
+        <div class="wide">
+          <app-text-field [field]="assetForm.description" label="Description" [multiline]="true" />
+        </div>
+        <app-select-field
+          [field]="assetForm.categorieId"
+          label="Catégorie"
+          [options]="categoryOptions()"
+          [hint]="editing() ? 'La catégorie ne change plus après la création.' : ''"
+        />
+        <app-select-field [field]="assetForm.etat" label="État" [options]="conditionOptions" />
+        <app-select-field
+          [field]="assetForm.statut"
+          label="Statut"
+          [options]="statusOptions()"
+          [hint]="editing() ? 'Pour sortir un bien du patrimoine, utilisez « Sortie » sur sa fiche.' : ''"
+        />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="lieu">
+      <h2 id="lieu">Lieu</h2>
+      @if (placeLoading()) {
+        <p class="note" role="status">Recherche du lieu actuel…</p>
+      }
+      <div class="grid">
+        <app-select-field [field]="assetForm.siteId" label="Site" [options]="sites()" />
+        <app-select-field [field]="assetForm.localisationId" label="Localisation" [options]="localisations()" />
+        <app-select-field [field]="assetForm.zoneId" label="Zone" [options]="zones()" />
+        <app-select-field [field]="assetForm.emplacementId" label="Emplacement" [options]="emplacements()" />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="affectation">
+      <h2 id="affectation">Affectation</h2>
+      <div class="grid">
+        <app-select-field [field]="assetForm.serviceId" label="Service" [options]="services()" emptyLabel="Aucun" />
+        <app-select-field
+          [field]="assetForm.centreCoutId"
+          label="Centre de coûts"
+          [options]="centresCouts()"
+          emptyLabel="Aucun"
+        />
+        @if (session.has('users:read')) {
+          <app-select-field
+            [field]="assetForm.responsableId"
+            label="Responsable"
+            [options]="responsables()"
+            emptyLabel="Aucun"
+          />
+        }
+        <app-select-field
+          [field]="assetForm.fournisseurId"
+          label="Fournisseur"
+          [options]="fournisseurs()"
+          emptyLabel="Aucun"
+        />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="achat">
+      <h2 id="achat">Achat</h2>
+      <div class="grid">
+        <app-date-field [field]="assetForm.dateAcquisition" label="Date d’acquisition" />
+        <app-date-field [field]="assetForm.dateMiseEnService" label="Date de mise en service" />
+        <app-date-field [field]="assetForm.garantieFin" label="Fin de garantie" />
+        <app-text-field [field]="assetForm.valeurAcquisition" label="Valeur d’acquisition" inputmode="decimal" />
+        <app-text-field
+          [field]="assetForm.devise"
+          label="Devise"
+          hint="3 lettres. Vide : la devise par défaut de l’application."
+        />
+        <app-text-field
+          [field]="assetForm.valeurResiduelle"
+          label="Valeur résiduelle"
+          inputmode="decimal"
+          hint="Vide : 0."
+        />
+        <app-text-field
+          [field]="assetForm.numeroFacture"
+          label="Numéro de facture"
+          [hint]="editing() ? 'Non affiché par l’API : saisissez une valeur pour la remplacer.' : ''"
+        />
+        <app-text-field
+          [field]="assetForm.numeroBonCommande"
+          label="Numéro de bon de commande"
+          [hint]="editing() ? 'Non affiché par l’API : saisissez une valeur pour la remplacer.' : ''"
+        />
+        <app-text-field [field]="assetForm.marque" label="Marque" />
+        <app-text-field [field]="assetForm.modele" label="Modèle" />
+        <app-text-field [field]="assetForm.numeroSerie" label="Numéro de série" />
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="amortissement">
+      <h2 id="amortissement">Amortissement</h2>
+      @if (inherited()) {
+        <p class="note">{{ inherited() }}</p>
+      }
+      @if (depreciationLocked()) {
+        <div class="banner warning" role="status">
+          <app-icon name="lock" />
+          <span>
+            Un amortissement est déjà enregistré pour ce bien : la valeur, la date de mise en service et les
+            paramètres d’amortissement ne peuvent plus être modifiés.
+          </span>
+        </div>
+      }
+      <div class="grid">
+        <app-select-field
+          [field]="assetForm.modeAmortissement"
+          label="Mode d’amortissement"
+          [options]="modeOptions"
+          [emptyLabel]="editing() ? '' : 'Hérité de la catégorie'"
+        />
+        @if (showDuration()) {
+          <app-text-field
+            [field]="assetForm.dureeAmortissementMois"
+            label="Durée (mois)"
+            inputmode="numeric"
+          />
+          <app-text-field [field]="assetForm.tauxAmortissement" label="Taux (%)" inputmode="decimal" />
+        }
+        @if (showCoefficient()) {
+          <app-text-field [field]="assetForm.coefficientDegressif" label="Coefficient dégressif" inputmode="decimal" />
+        }
+      </div>
+    </section>
+
+    <footer class="actions">
+      <a mat-stroked-button [routerLink]="backLink()">Annuler</a>
+      <button mat-flat-button type="submit" [disabled]="!canSave()">
+        {{ saving() ? 'Enregistrement…' : editing() ? 'Enregistrer' : 'Créer le bien' }}
+      </button>
+    </footer>
+  </form>
+}
