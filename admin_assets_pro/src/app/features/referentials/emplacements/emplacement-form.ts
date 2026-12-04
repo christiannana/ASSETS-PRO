@@ -29,12 +29,7 @@ import { lookupOptions } from '../shared/lookup-options';
       (save)="save()"
       (cancel)="ctx.cancel()"
     >
-      <app-select-field
-        [field]="placeForm.localisationId"
-        label="Localisation"
-        [options]="localisations()"
-        hint="Sert à filtrer les zones."
-      />
+      <app-select-field [field]="placeForm.siteId" label="Site" [options]="sites()" hint="Sert à filtrer les zones." />
       <app-select-field [field]="placeForm.zoneId" label="Zone" [options]="zones()" />
       <app-text-field [field]="placeForm.code" label="Code" hint="Unique dans la zone. Mis en majuscules." />
       <app-text-field [field]="placeForm.nom" label="Nom" />
@@ -48,9 +43,9 @@ export class EmplacementForm {
   protected readonly ctx = injectDrawer<Emplacement>();
   private readonly item = this.ctx.item;
 
-  /** `localisationId` ne part pas à l'API : il filtre seulement la liste des zones. */
+  /** `siteId` ne part pas à l'API : il filtre seulement la liste des zones. */
   protected readonly model = signal({
-    localisationId: '',
+    siteId: '',
     zoneId: this.item?.zoneId ?? '',
     code: this.item?.code ?? '',
     nom: this.item?.nom ?? '',
@@ -67,36 +62,35 @@ export class EmplacementForm {
   });
 
   protected readonly types = optionsOf(PLACE_TYPE);
-  protected readonly localisations = lookupOptions('localisations', () => this.model().localisationId);
+  protected readonly sites = lookupOptions('sites', () => this.model().siteId);
   protected readonly zones = lookupOptions(
     'zones',
     () => this.item?.zoneId,
-    () => ({ localisationId: this.model().localisationId || undefined }),
+    () => ({ siteId: this.model().siteId || undefined }),
   );
 
-  /** En modification, retrouve la localisation de la zone actuelle. */
+  /** En modification, retrouve le site de la zone actuelle. */
   private readonly current = resource({
     params: () => this.item?.zoneId,
     loader: ({ params }) => firstValueFrom(this.api.get<Zone>(`/zones/${params}`)),
   });
 
-  private lastLocalisation = '';
+  private lastSite = '';
 
   constructor() {
     effect(() => {
       const found = this.current.value();
       if (found) {
-        untracked(() => this.model.update((value) => ({ ...value, localisationId: found.localisationId })));
+        untracked(() => this.model.update((value) => ({ ...value, siteId: found.siteId })));
       }
     });
-    // Changer de localisation vide la zone choisie, qui n'en fait plus partie.
     effect(() => {
-      const localisationId = this.model().localisationId;
+      const siteId = this.model().siteId;
       untracked(() => {
-        if (this.lastLocalisation !== '' && localisationId !== this.lastLocalisation) {
+        if (this.lastSite !== '' && siteId !== this.lastSite) {
           this.model.update((value) => ({ ...value, zoneId: '' }));
         }
-        this.lastLocalisation = localisationId;
+        this.lastSite = siteId;
       });
     });
   }

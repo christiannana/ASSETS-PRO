@@ -38,8 +38,7 @@ import { DepreciationModule } from './modules/depreciation/depreciation.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { HealthModule } from './modules/health/health.module';
 import { ImportExportModule } from './modules/import-export/import-export.module';
-import { InventoryCampaignsModule } from './modules/inventory-campaigns/inventory-campaigns.module';
-import { LocationsModule } from './modules/locations/locations.module';
+import { InventoriesModule } from './modules/inventories/inventories.module';
 import { PlacesModule } from './modules/places/places.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -105,7 +104,6 @@ type AppConfigService = ConfigService<AppConfiguration, true>;
     UsersModule,
     RolesModule,
     SitesModule,
-    LocationsModule,
     ZonesModule,
     PlacesModule,
     DepartmentsModule,
@@ -117,7 +115,7 @@ type AppConfigService = ConfigService<AppConfiguration, true>;
     BarcodesModule,
     DocumentsModule,
     TransfersModule,
-    InventoryCampaignsModule,
+    InventoriesModule,
     DepreciationModule,
     ImportExportModule,
     AuditModule,

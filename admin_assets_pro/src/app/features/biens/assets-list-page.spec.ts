@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { AssetListItem } from '../../core/api/models/assets';
 import { Me } from '../../core/api/models/auth';
 import { SessionStore } from '../../core/auth/session-store';
+import { Confirmer } from '../../core/ui/confirm-dialog';
 import { AssetsListPage } from './assets-list-page';
 
 function profile(permissions: string[]): Me {
@@ -34,7 +35,6 @@ const row: AssetListItem = {
   famille: { id: 'f1', libelle: 'Matériel', nature: 'MATERIEL_INFORMATIQUE' },
   emplacement: {
     site: { id: 's1', code: 'SIEGE', nom: 'Siège' },
-    localisation: { id: 'l1', code: 'BAT-A', nom: 'Bâtiment A' },
     zone: { id: 'z1', code: 'Z1', nom: 'Zone 1' },
     emplacement: { id: 'e1', code: 'B12', nom: 'Bureau 12' },
   },
@@ -44,6 +44,7 @@ const row: AssetListItem = {
   valeurAcquisition: 850000,
   devise: 'XAF',
   codeBarreActif: null,
+  createur: null,
 };
 
 const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } };
@@ -75,6 +76,7 @@ describe('AssetsListPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: Confirmer, useValue: { ask: () => Promise.resolve(false) } },
         { provide: ActivatedRoute, useValue: { queryParamMap: of(params), snapshot: { queryParamMap: params } } },
       ],
     });
@@ -142,5 +144,57 @@ describe('AssetsListPage', () => {
     listRequests().forEach((request) => request.flush(emptyPage));
     await settle(fixture);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Exporter en Excel');
+  });
+
+  it('déroule Fiche bien, Modifier et Supprimer selon les droits', async () => {
+    const fixture = await render(['biens:read', 'biens:update', 'biens:delete']);
+    const [request] = listRequests();
+    request.flush({ data: [row], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+    await settle(fixture);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).not.toContain('Fiche bien');
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="Actions pour INF-SIEGE-2026-0001"]');
+    button?.click();
+    await settle(fixture);
+
+    const menu = root.querySelector('[role="menu"]')?.textContent ?? '';
+    expect(menu).toContain('Fiche bien');
+    expect(menu).toContain('Modifier');
+    expect(menu).toContain('Supprimer');
+  });
+
+  it('masque Supprimer quand le bien a déjà un code-barres', async () => {
+    const fixture = await render(['biens:read', 'biens:delete']);
+    const [request] = listRequests();
+    request.flush({
+      data: [{ ...row, codeBarreActif: { valeur: row.codeBien, type: 'CODE128' } }],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+    await settle(fixture);
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('[aria-label="Actions pour INF-SIEGE-2026-0001"]')?.click();
+    await settle(fixture);
+
+    const menu = root.querySelector('[role="menu"]')?.textContent ?? '';
+    expect(menu).toContain('Fiche bien');
+    expect(menu).not.toContain('Supprimer');
+  });
+
+  it('ne propose ni Modifier ni Supprimer sans les droits', async () => {
+    const fixture = await render(['biens:read']);
+    const [request] = listRequests();
+    request.flush({ data: [row], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+    await settle(fixture);
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('[aria-label="Actions pour INF-SIEGE-2026-0001"]')?.click();
+    await settle(fixture);
+
+    const menu = root.querySelector('[role="menu"]')?.textContent ?? '';
+    expect(menu).toContain('Fiche bien');
+    expect(menu).not.toContain('Modifier');
+    expect(menu).not.toContain('Supprimer');
   });
 });

@@ -2,9 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconButton } from '@angular/material/button';
-import { MatFormField } from '@angular/material/form-field';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
 import { AuthService } from '../auth/auth.service';
 import { SessionStore } from '../auth/session-store';
@@ -25,12 +22,6 @@ const ALL_SITES = '*';
     RouterLink,
     RouterLinkActive,
     MatIconButton,
-    MatFormField,
-    MatMenu,
-    MatMenuItem,
-    MatMenuTrigger,
-    MatSelect,
-    MatOption,
     MatTooltip,
     Breadcrumb,
     Icon,
@@ -78,6 +69,10 @@ export class Shell {
 
   protected selectSite(value: string): void {
     this.site.select(value === ALL_SITES ? null : value);
+  }
+
+  protected selectValue(event: Event): string {
+    return (event.target as HTMLSelectElement).value;
   }
 
   protected logout(): void {

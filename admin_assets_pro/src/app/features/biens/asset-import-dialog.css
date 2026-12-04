@@ -1,0 +1,177 @@
+:host {
+  display: block;
+  color: #1b2430;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+header {
+  padding: 14px 16px 10px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+header p,
+.drop span,
+.link {
+  margin: 0;
+  color: #5c6b7a;
+  font-size: 12px;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #3d4d5c;
+  cursor: pointer;
+}
+
+.close app-icon {
+  --icon-size: 18px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 14px;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  border: 1px solid #e4eaf1;
+  border-radius: 10px;
+  background: #f7f9fc;
+  font-size: 13px;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 132px;
+  padding: 16px;
+  border: 1.5px dashed #b7c5d3;
+  border-radius: 12px;
+  background: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+
+.drop.is-over,
+.drop.has-file {
+  border-color: #0f6cbd;
+  background: #f3f8fd;
+}
+
+.drop app-icon {
+  --icon-size: 28px;
+  color: #0f6cbd;
+}
+
+.drop strong {
+  font-size: 14px;
+}
+
+.drop input {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  color: #a52640;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  margin: 0;
+  padding: 8px 10px 8px 22px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #fbe6ea;
+  color: #7a1c30;
+  font-size: 12px;
+}
+
+footer {
+  padding: 10px 16px 14px;
+  border-top: 1px solid #e4eaf1;
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d5dee8;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  border-color: #0f6cbd;
+  background: #0f6cbd;
+  color: #fff;
+}
+
+.btn-danger {
+  border-color: #c4314b;
+  background: #c4314b;
+  color: #fff;
+}

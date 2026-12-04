@@ -14,13 +14,13 @@
 
 ## Rôles initiaux
 
-- **ADMIN** (Administrateur, 102 permissions) : Accès complet à l'application, y compris la sécurité et les paramètres.
-- **GESTIONNAIRE_PATRIMOINE** (Gestionnaire du patrimoine, 92 permissions) : Gère les référentiels, les biens, les transferts, les inventaires, les amortissements et les imports / exports.
-- **RESPONSABLE_SERVICE** (Responsable de service, 23 permissions) : Consulte le patrimoine, initie et valide les transferts de son périmètre, joint des documents et exporte.
-- **AGENT_INVENTAIRE** (Agent d'inventaire, 15 permissions) : Réalise les scans des campagnes d'inventaire auxquelles il est affecté.
-- **AUDITEUR** (Auditeur, 21 permissions) : Lecture seule sur l'ensemble des données, y compris le journal d'audit ; exports autorisés.
+- **ADMIN** (Administrateur, 88 permissions) : Accès complet à l'application, y compris la sécurité et les paramètres.
+- **GESTIONNAIRE_PATRIMOINE** (Gestionnaire du patrimoine, 78 permissions) : Gère les référentiels, les biens, les transferts, les inventaires, les amortissements et les imports / exports.
+- **RESPONSABLE_SERVICE** (Responsable de service, 22 permissions) : Consulte le patrimoine, initie et valide les transferts de son périmètre, joint des documents et exporte.
+- **AGENT_INVENTAIRE** (Agent d'inventaire, 14 permissions) : Se connecte à l’application mobile et enregistre l’inventaire d’un ou plusieurs biens.
+- **AUDITEUR** (Auditeur, 20 permissions) : Lecture seule sur l'ensemble des données, y compris le journal d'audit ; exports autorisés.
 
-## Matrice (102 permissions)
+## Matrice (88 permissions)
 
 | Permission | Libellé | ADMIN | GESTIONNAIRE_PATRIMOINE | RESPONSABLE_SERVICE | AGENT_INVENTAIRE | AUDITEUR |
 | --- | --- | :---: | :---: | :---: | :---: | :---: |
@@ -49,12 +49,6 @@
 | `sites:update` | Sites : modifier | ✔ | ✔ |  |  |  |
 | `sites:delete` | Sites : supprimer | ✔ | ✔ |  |  |  |
 | `sites:restore` | Sites : restaurer | ✔ | ✔ |  |  |  |
-| **localisations** | |  |  |  |  |  |
-| `localisations:read` | Localisations : consulter | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `localisations:create` | Localisations : créer | ✔ | ✔ |  |  |  |
-| `localisations:update` | Localisations : modifier | ✔ | ✔ |  |  |  |
-| `localisations:delete` | Localisations : supprimer | ✔ | ✔ |  |  |  |
-| `localisations:restore` | Localisations : restaurer | ✔ | ✔ |  |  |  |
 | **zones** | |  |  |  |  |  |
 | `zones:read` | Zones : consulter | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `zones:create` | Zones : créer | ✔ | ✔ |  |  |  |
@@ -128,18 +122,9 @@
 | `transferts:rejeter` | Transferts : rejeter | ✔ | ✔ | ✔ |  |  |
 | `transferts:annuler` | Transferts : annuler | ✔ | ✔ | ✔ |  |  |
 | `transferts:executer` | Transferts : exécuter | ✔ | ✔ |  |  |  |
-| **campagnes-inventaire** | |  |  |  |  |  |
-| `campagnes-inventaire:read` | Campagnes d'inventaire : consulter | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `campagnes-inventaire:create` | Campagnes d'inventaire : créer | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:update` | Campagnes d'inventaire : modifier | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:delete` | Campagnes d'inventaire : supprimer | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:restore` | Campagnes d'inventaire : restaurer | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:demarrer` | Campagnes d'inventaire : démarrer | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:scanner` | Campagnes d'inventaire : scanner des biens | ✔ | ✔ |  | ✔ |  |
-| `campagnes-inventaire:valider-ecarts` | Campagnes d'inventaire : valider les écarts | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:appliquer-ecarts` | Campagnes d'inventaire : appliquer les écarts | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:cloturer` | Campagnes d'inventaire : clôturer | ✔ | ✔ |  |  |  |
-| `campagnes-inventaire:forcer-cloture` | Campagnes d'inventaire : forcer la clôture | ✔ | ✔ |  |  |  |
+| **inventaires** | |  |  |  |  |  |
+| `inventaires:read` | Inventaires : consulter | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `inventaires:create` | Inventaires : créer | ✔ | ✔ |  | ✔ |  |
 | **amortissements** | |  |  |  |  |  |
 | `amortissements:read` | Amortissements : consulter | ✔ | ✔ | ✔ |  | ✔ |
 | `amortissements:calculer` | Amortissements : calculer les dotations | ✔ | ✔ |  |  |  |

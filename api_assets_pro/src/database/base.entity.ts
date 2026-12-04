@@ -33,3 +33,5 @@ export abstract class BaseEntity extends TrackedEntity {
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
 }
+
+

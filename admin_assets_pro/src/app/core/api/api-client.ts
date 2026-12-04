@@ -33,6 +33,11 @@ export class ApiClient {
     return this.http.get(this.url(path), { params: toHttpParams(query), responseType: 'blob' });
   }
 
+  /** Fichier binaire produit à partir d'un corps JSON (planche d'étiquettes). */
+  postBlob(path: string, body: unknown): Observable<Blob> {
+    return this.http.post(this.url(path), body, { responseType: 'blob' });
+  }
+
   /** Envoi `multipart/form-data` : le navigateur fixe lui-même l'en-tête et sa frontière. */
   postForm<T>(path: string, body: FormData): Observable<T> {
     return this.http.post<T>(this.url(path), body);

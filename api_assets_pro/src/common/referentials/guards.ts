@@ -104,7 +104,7 @@ export async function assertVisibleSite(
 
 export async function assertActiveParent(
   manager: EntityManager,
-  table: 'sites' | 'localisations' | 'zones' | 'famille_biens' | 'services',
+  table: 'sites' | 'zones' | 'famille_biens' | 'services',
   id: string,
   missingMessage: string,
 ): Promise<void> {
@@ -119,7 +119,7 @@ export async function assertActiveParent(
 
 export async function assertParentNotDeleted(
   manager: EntityManager,
-  table: 'sites' | 'localisations' | 'zones' | 'famille_biens' | 'services',
+  table: 'sites' | 'zones' | 'famille_biens' | 'services',
   id: string | null,
 ): Promise<void> {
   if (!id) {

@@ -1,6 +1,17 @@
 # ASSETS PRO Mobile
 
-Application Flutter d'inventaire du patrimoine. Elle partage la couleur `#0F6CBD` et le nom **ASSETS PRO** avec l'admin web. Aucun appel réseau n'est fait pour le moment : la session reste en mémoire.
+Application Flutter d'inventaire du patrimoine. Elle partage la couleur `#0F6CBD` et le nom **ASSETS PRO** avec l'admin web, et appelle l'API (`POST /auth/login`, biens, inventaires).
+
+L'adresse par défaut est `http://10.76.133.177:3000/api/v1`, l'adresse Wi-Fi de la machine de développement.
+
+## Lancer
+
+```bash
+flutter pub get
+flutter run
+```
+
+La connexion accepte le matricule ou l'e-mail, avec le mot de passe du compte. Le bouton flottant propose de créer un bien ou de scanner un code pour l'inventorier.
 
 ## Lancer
 

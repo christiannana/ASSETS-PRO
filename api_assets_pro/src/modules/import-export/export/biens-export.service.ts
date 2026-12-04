@@ -29,7 +29,6 @@ const HEADERS = [
   'nature',
   'site',
   'site_nom',
-  'localisation',
   'zone',
   'emplacement',
   'emplacement_nom',
@@ -81,7 +80,6 @@ interface ExportRow {
   nature: string;
   site: string;
   siteNom: string;
-  localisation: string;
   zone: string;
   emplacement: string;
   emplacementNom: string;
@@ -162,7 +160,7 @@ export class BiensExportService {
                   c.code AS categorie, c.libelle AS "categorieLibelle",
                   f.code AS famille, f.nature,
                   s.code AS site, s.nom AS "siteNom",
-                  l.code AS localisation, z.code AS zone,
+                  z.code AS zone,
                   e.code AS emplacement, e.nom AS "emplacementNom",
                   sv.code AS service, cc.code AS "centreCout",
                   fo.code AS fournisseur, fo.raison_sociale AS "fournisseurRaisonSociale",
@@ -202,7 +200,6 @@ export class BiensExportService {
                 row.nature,
                 row.site,
                 row.siteNom,
-                row.localisation,
                 row.zone,
                 row.emplacement,
                 row.emplacementNom,

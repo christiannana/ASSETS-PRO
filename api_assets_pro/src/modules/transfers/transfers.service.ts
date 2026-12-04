@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { isTerminalStatus } from '../../common/assets/asset-rules';
-import { perimeterMatchSql } from '../../common/campaigns/campaign-scope';
 import { guardViolationToException } from '../../common/errors/guard-violation';
 import {
   conflict,
@@ -71,12 +70,6 @@ interface AssetRow extends AssetHolding {
   statut: AssetStatus;
   etat: AssetCondition;
   siteId: string | null;
-}
-
-interface CampaignHit {
-  campagneId: string;
-  campagneCode: string;
-  bienId: string;
 }
 
 @Injectable()
@@ -322,7 +315,7 @@ export class TransfersService {
   }
 
   async execute(id: string, dto: TransferActionDto, actor: AuthenticatedUser) {
-    const hits = await this.dataSource.transaction(async (manager) => {
+    await this.dataSource.transaction(async (manager) => {
       const transfer = await this.loadForAction(
         manager,
         id,
@@ -400,24 +393,11 @@ export class TransfersService {
           referenceExterne: transfer.id,
         });
       }
-      const hits = await this.campaignsConcerned(manager, lines, destination);
       await this.saveHeader(manager, transfer, actor, {
         statut: targetStatus('executer'),
         dateExecution: new Date(),
       });
-      return hits.map((hit) => ({ ...hit, reference: transfer.reference }));
     });
-    // Logged after the commit: a rolled-back execution must not leave a warning.
-    for (const hit of hits) {
-      this.logger.warn({
-        msg: 'Bien déplacé par un transfert alors qu’une campagne d’inventaire est en cours sur son périmètre',
-        transfert: hit.reference,
-        campagne: hit.campagneCode,
-        campagneId: hit.campagneId,
-        bienId: hit.bienId,
-        userId: actor.userId,
-      });
-    }
     return this.reader.findOne(id, actor);
   }
 
@@ -702,8 +682,7 @@ export class TransfersService {
         `SELECT s.id AS "siteId", e.type
          FROM emplacements e
          INNER JOIN zones z ON z.id = e.zone_id AND z.deleted_at IS NULL
-         INNER JOIN localisations l ON l.id = z.localisation_id AND l.deleted_at IS NULL
-         INNER JOIN sites s ON s.id = l.site_id AND s.deleted_at IS NULL
+         INNER JOIN sites s ON s.id = z.site_id AND s.deleted_at IS NULL
          WHERE e.id = $1 AND e.deleted_at IS NULL`,
         [destination.emplacementId],
       );
@@ -758,11 +737,10 @@ export class TransfersService {
     const rows = await manager.query<AssetRow[]>(
       `SELECT b.id, b.code_bien AS "codeBien", b.statut, b.etat,
               b.emplacement_id AS "emplacementId", b.service_id AS "serviceId",
-              b.responsable_id AS "responsableId", l.site_id AS "siteId"
+              b.responsable_id AS "responsableId", z.site_id AS "siteId"
        FROM biens_immos b
        LEFT JOIN emplacements e ON e.id = b.emplacement_id
        LEFT JOIN zones z ON z.id = e.zone_id
-       LEFT JOIN localisations l ON l.id = z.localisation_id
        WHERE b.id = ANY($1::uuid[]) AND b.deleted_at IS NULL
        ORDER BY b.id
        ${lock ? 'FOR UPDATE OF b' : ''}`,
@@ -899,44 +877,6 @@ export class TransfersService {
         actor.userId,
         transferId,
       ],
-    );
-  }
-
-  /**
-   * Running inventory campaigns whose perimeter contains the place an asset leaves
-   * or reaches (section 7.3: a warning, never a block).
-   */
-  private async campaignsConcerned(
-    manager: EntityManager,
-    lines: readonly TransferLine[],
-    destination: TransferDestination,
-  ): Promise<CampaignHit[]> {
-    const assetIds: string[] = [];
-    const placeIds: string[] = [];
-    for (const line of lines) {
-      for (const placeId of [
-        line.emplacementSourceId,
-        destination.emplacementId,
-      ]) {
-        if (placeId) {
-          assetIds.push(line.bienId);
-          placeIds.push(placeId);
-        }
-      }
-    }
-    if (assetIds.length === 0) {
-      return [];
-    }
-    return manager.query<CampaignHit[]>(
-      `SELECT DISTINCT c.id AS "campagneId", c.code AS "campagneCode", m.bien_id AS "bienId"
-       FROM unnest($1::uuid[], $2::uuid[]) AS m(bien_id, emplacement_id)
-       INNER JOIN emplacements e ON e.id = m.emplacement_id
-       INNER JOIN zones z ON z.id = e.zone_id
-       INNER JOIN localisations l ON l.id = z.localisation_id
-       INNER JOIN campagnes_perimetres p ON ${perimeterMatchSql('p', 'l', 'z')}
-       INNER JOIN campagnes_inventaire c ON c.id = p.campagne_id
-         AND c.statut = 'EN_COURS' AND c.deleted_at IS NULL`,
-      [assetIds, placeIds],
     );
   }
 }

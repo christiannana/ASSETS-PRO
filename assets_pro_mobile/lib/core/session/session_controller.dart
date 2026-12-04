@@ -1,22 +1,25 @@
 import 'package:flutter/foundation.dart';
 
-/// In-memory session. Nothing is written to disk: a shared inventory device
-/// must not keep the user signed in after the process ends.
+import '../api/api_models.dart';
+
+/// Session of the signed-in agent. The refresh token itself lives in [ApiClient].
 class SessionController extends ChangeNotifier {
-  String? _displayName;
+  AuthSession? _session;
 
-  bool get isSignedIn => _displayName != null;
+  bool get isSignedIn => _session != null;
 
-  String? get displayName => _displayName;
+  String? get displayName => _session?.displayName;
 
-  void signIn(String displayName) {
-    _displayName = displayName;
+  String? get userId => _session?.userId;
+
+  void adopt(AuthSession session) {
+    _session = session;
     notifyListeners();
   }
 
   void signOut() {
-    if (_displayName == null) return;
-    _displayName = null;
+    if (_session == null) return;
+    _session = null;
     notifyListeners();
   }
 }

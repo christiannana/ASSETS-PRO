@@ -25,10 +25,8 @@ interface Session {
 interface Area {
   siteId: string;
   siteCode: string;
-  localisationId: string;
   zoneId: string;
   zoneCode: string;
-  localisationCode: string;
   placeId: string;
   placeCode: string;
   otherPlaceId: string;
@@ -613,8 +611,7 @@ describe('Import / export Excel (e2e)', () => {
       `SELECT count(*)::int AS n FROM biens_immos b
        JOIN emplacements e ON e.id = b.emplacement_id
        JOIN zones z ON z.id = e.zone_id
-       JOIN localisations l ON l.id = z.localisation_id
-       WHERE b.deleted_at IS NULL AND l.site_id = ANY($1::uuid[])`,
+       WHERE b.deleted_at IS NULL AND z.site_id = ANY($1::uuid[])`,
       [[areaA.siteId, areaB.siteId]],
     );
     expect(rows).toHaveLength(dbCount[0].n);
@@ -625,7 +622,6 @@ describe('Import / export Excel (e2e)', () => {
     expect(formula).toMatchObject({
       categorie: categoryCode,
       site: areaA.siteCode,
-      localisation: areaA.localisationCode,
       zone: areaA.zoneCode,
       emplacement: areaA.placeCode,
       service: serviceCode,
@@ -708,9 +704,8 @@ describe('Import / export Excel (e2e)', () => {
        JOIN biens_immos b ON b.id = a.bien_id
        JOIN emplacements e ON e.id = b.emplacement_id
        JOIN zones z ON z.id = e.zone_id
-       JOIN localisations l ON l.id = z.localisation_id
        WHERE a.exercice = 2024 AND a.deleted_at IS NULL
-         AND l.site_id = ANY($1::uuid[])`,
+         AND z.site_id = ANY($1::uuid[])`,
       [[areaA.siteId, areaB.siteId]],
     );
     expect(rows).toHaveLength(stored[0].n);
@@ -782,97 +777,6 @@ describe('Import / export Excel (e2e)', () => {
         code_bien: asset.codeBien,
         designation: FORMULA,
       });
-    }
-  });
-
-  // ------------------------------------------------------------ inventaire
-
-  it('édite le rapport d’une campagne d’inventaire (synthèse, lignes, écarts)', async () => {
-    const created = await http(manager.token)
-      .post(`${API}/campagnes-inventaire`)
-      .send({
-        libelle: 'Inventaire import-export',
-        dateDebut: '2026-12-01',
-        dateFin: '2026-12-31',
-        responsableId: manager.id,
-        perimetres: [
-          {
-            siteId: areaA.siteId,
-            localisationId: areaA.localisationId,
-            zoneId: areaA.zoneId,
-          },
-        ],
-      })
-      .expect(201);
-    const campaign = created.body as {
-      id: string;
-      code: string;
-      version: number;
-    };
-    const url = `${API}/campagnes-inventaire/${campaign.id}/rapport`;
-    await request(harness.app.getHttpServer()).get(url).expect(401);
-    await http(agent.token).get(url).expect(403);
-    await http(outsider.token).get(url).expect(404);
-
-    const draft = await download(manager.token, url);
-    expect(await sheetRows(draft.body, 'Lignes')).toHaveLength(0);
-
-    await http(manager.token)
-      .post(`${API}/campagnes-inventaire/${campaign.id}/demarrer`)
-      .send({ version: campaign.version })
-      .expect(201);
-    const assets = await harness.dataSource.query<
-      { codeBien: string; id: string }[]
-    >(
-      `SELECT b.code_bien AS "codeBien", b.id
-       FROM biens_immos b
-       JOIN emplacements e ON e.id = b.emplacement_id
-       WHERE e.zone_id = $1 AND b.deleted_at IS NULL
-       ORDER BY b.code_bien`,
-      [areaA.zoneId],
-    );
-    expect(assets.length).toBeGreaterThanOrEqual(3);
-    await http(manager.token)
-      .post(`${API}/campagnes-inventaire/${campaign.id}/scans`)
-      .send({
-        codeBarre: assets[0].codeBien,
-        emplacementConstateId: areaA.placeId,
-        etatConstate: 'BON',
-      })
-      .expect(201);
-    await http(manager.token)
-      .post(`${API}/campagnes-inventaire/${campaign.id}/scans`)
-      .send({
-        codeBarre: assets[1].codeBien,
-        emplacementConstateId: areaA.otherPlaceId,
-      })
-      .expect(201);
-
-    for (const reader of [manager, auditor, limited]) {
-      const file = await download(reader.token, url);
-      expect(file.type).toBe(XLSX);
-      expect(file.headers['content-disposition']).toContain(
-        `rapport-inventaire-${campaign.code}`,
-      );
-      const summary = Object.fromEntries(
-        (await sheetRows(file.body, 'Synthèse')).map((item) => [
-          item.champ,
-          item.valeur,
-        ]),
-      );
-      expect(summary['Campagne']).toBe(campaign.code);
-      expect(summary['Statut']).toBe('EN_COURS');
-      expect(summary['Biens attendus']).toBe(assets.length);
-      expect(summary['Biens traités']).toBe(2);
-      const lines = await sheetRows(file.body, 'Lignes');
-      expect(lines).toHaveLength(assets.length);
-      expect(lines.map((item) => item.code_bien)).toEqual(
-        expect.arrayContaining(assets.map((item) => item.codeBien)),
-      );
-      const gaps = await sheetRows(file.body, 'Écarts');
-      expect(gaps.length).toBeGreaterThanOrEqual(1);
-      expect(gaps.every((item) => item.statut_ligne !== 'TROUVE')).toBe(true);
-      expect(JSON.stringify(lines)).not.toMatch(/storage|chemin|hash/i);
     }
   });
 
@@ -974,7 +878,6 @@ describe('Import / export Excel (e2e)', () => {
 
   function placeOf(area: Area): Cells {
     return {
-      localisation: area.localisationCode,
       zone: area.zoneCode,
       emplacement: area.placeCode,
     };
@@ -1076,18 +979,13 @@ describe('Import / export Excel (e2e)', () => {
   async function createArea(tag: string): Promise<Area> {
     const siteCode = `I8${tag}${suffix}`;
     const siteId = await insertSite(harness.dataSource, siteCode);
-    const localisationCode = `L${tag}${suffix}`;
-    const location = await http(adminToken)
-      .post(`${API}/localisations`)
-      .send({ code: localisationCode, nom: `Lieu ${tag}`, siteId })
-      .expect(201);
     const zoneCode = `Z${tag}${suffix}`;
     const zone = await http(adminToken)
       .post(`${API}/zones`)
       .send({
         code: zoneCode,
         nom: `Zone ${tag}`,
-        localisationId: (location.body as { id: string }).id,
+        siteId,
       })
       .expect(201);
     const zoneId = (zone.body as { id: string }).id;
@@ -1102,8 +1000,6 @@ describe('Import / export Excel (e2e)', () => {
     return {
       siteId,
       siteCode,
-      localisationId: (location.body as { id: string }).id,
-      localisationCode,
       zoneId,
       zoneCode,
       placeId: await place(placeCode),

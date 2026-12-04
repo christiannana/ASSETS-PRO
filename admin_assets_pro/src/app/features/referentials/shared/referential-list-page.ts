@@ -1,5 +1,6 @@
 import {
   Component,
+  HostListener,
   Injector,
   computed,
   effect,
@@ -12,25 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
-import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatFormField, MatPrefix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
-import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
-import { MatSort, MatSortHeader, Sort } from '@angular/material/sort';
-import {
-  MatCell,
-  MatCellDef,
-  MatColumnDef,
-  MatHeaderCell,
-  MatHeaderCellDef,
-  MatHeaderRow,
-  MatHeaderRowDef,
-  MatRow,
-  MatRowDef,
-  MatTable,
-} from '@angular/material/table';
-import { MatTooltip } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { ApiError, toApiError } from '../../../core/api/api-error';
@@ -42,7 +25,6 @@ import { SiteContext } from '../../../core/auth/site-context';
 import { Confirmer } from '../../../core/ui/confirm-dialog';
 import { Icon } from '../../../core/ui/icon';
 import { Notifier } from '../../../core/ui/notifier';
-import { PageHeader } from '../../../core/ui/page-header';
 import { StatusTag } from '../../../core/ui/status-tag';
 import { FilterSelect } from './filter-select';
 import {
@@ -76,30 +58,10 @@ const SEARCH_DELAY_MS = 300;
   selector: 'app-referential-list',
   imports: [
     NgComponentOutlet,
-    MatButton,
-    MatIconButton,
-    MatFormField,
-    MatPrefix,
-    MatInput,
-    MatPaginator,
     MatSidenav,
     MatSidenavContainer,
     MatSidenavContent,
-    MatSort,
-    MatSortHeader,
-    MatTable,
-    MatColumnDef,
-    MatHeaderCell,
-    MatHeaderCellDef,
-    MatCell,
-    MatCellDef,
-    MatHeaderRow,
-    MatHeaderRowDef,
-    MatRow,
-    MatRowDef,
-    MatTooltip,
     Icon,
-    PageHeader,
     StatusTag,
     FilterSelect,
   ],
@@ -128,6 +90,7 @@ export class ReferentialListPage<T extends object> {
 
   protected readonly drawer = signal<DrawerState | null>(null);
   protected readonly drawerOpen = signal(false);
+  protected readonly menu = signal<{ id: string; top: number; left: number } | null>(null);
 
   private readonly query = computed<Record<string, QueryValue>>(() => {
     const query: Record<string, QueryValue> = {
@@ -185,6 +148,25 @@ export class ReferentialListPage<T extends object> {
 
   /** Largeur du tiroir ouvert (ou de la dernière ouverture, pendant sa fermeture). */
   protected readonly drawerWidth = computed(() => this.drawer()?.width ?? DEFAULT_DRAWER_WIDTH);
+
+  protected readonly activeFilters = computed(() => {
+    let count = this.search() !== '' ? 1 : 0;
+    count += Object.values(this.filters()).filter((value) => value !== '').length;
+    return count;
+  });
+  protected readonly pageCount = computed(() => {
+    const total = this.total();
+    return total === 0 ? 1 : Math.ceil(total / this.pageSize());
+  });
+  protected readonly rangeLabel = computed(() => {
+    const total = this.total();
+    if (total === 0) {
+      return '0 élément';
+    }
+    const start = this.pageIndex() * this.pageSize() + 1;
+    const end = Math.min(total, start + this.pageSize() - 1);
+    return `${start}–${end} sur ${total}`;
+  });
 
   private readonly showActions = computed(
     () =>
@@ -282,14 +264,71 @@ export class ReferentialListPage<T extends object> {
     this.pageIndex.set(0);
   }
 
-  protected onSort(event: Sort): void {
-    this.sort.set(event.direction ? `${event.active}:${event.direction}` : null);
+  protected toggleSort(field: string | undefined): void {
+    if (!field) {
+      return;
+    }
+    const current = this.sort();
+    const [active, direction] = current?.split(':') ?? [];
+    if (active !== field) {
+      this.sort.set(`${field}:asc`);
+    } else if (direction === 'asc') {
+      this.sort.set(`${field}:desc`);
+    } else {
+      this.sort.set(null);
+    }
     this.pageIndex.set(0);
   }
 
-  protected onPage(event: PageEvent): void {
-    this.pageSize.set(event.pageSize);
-    this.pageIndex.set(event.pageIndex);
+  protected setPageSize(event: Event): void {
+    this.pageSize.set(Number((event.target as HTMLSelectElement).value));
+    this.pageIndex.set(0);
+  }
+
+  protected previousPage(): void {
+    if (this.pageIndex() > 0) {
+      this.pageIndex.update((value) => value - 1);
+    }
+  }
+
+  protected nextPage(): void {
+    if (this.pageIndex() + 1 < this.pageCount()) {
+      this.pageIndex.update((value) => value + 1);
+    }
+  }
+
+  protected trackId(row: T): string {
+    return this.idOf(row);
+  }
+
+  protected readonly menuRow = computed(() => {
+    const id = this.menu()?.id;
+    return id ? this.rows().find((row) => this.trackId(row) === id) : undefined;
+  });
+
+  protected toggleMenu(row: T, event: MouseEvent): void {
+    event.stopPropagation();
+    const id = this.trackId(row);
+    if (this.menu()?.id === id) {
+      this.menu.set(null);
+      return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const width = 196;
+    const height = 160;
+    const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+    const below = rect.bottom + 4;
+    const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 4) : below;
+    this.menu.set({ id, top, left });
+  }
+
+  protected closeMenu(): void {
+    this.menu.set(null);
+  }
+
+  @HostListener('document:click')
+  protected closeMenuFromOutside(): void {
+    this.menu.set(null);
   }
 
   protected reload(): void {

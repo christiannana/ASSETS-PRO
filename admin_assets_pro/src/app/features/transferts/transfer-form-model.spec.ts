@@ -16,7 +16,6 @@ import {
 const ref = (id: string) => ({ id, code: id.toUpperCase(), nom: `Nom ${id}` });
 const place: AssetPlace = {
   site: ref('s1'),
-  localisation: ref('l1'),
   zone: ref('z1'),
   emplacement: ref('e1'),
 };
@@ -81,7 +80,6 @@ describe('transfer-form-model', () => {
       type: 'TRANSFERT',
       motif: 'Réorganisation',
       siteId: 's1',
-      localisationId: 'l1',
       zoneId: 'z1',
       emplacementId: 'e1',
       serviceId: 'sv1',

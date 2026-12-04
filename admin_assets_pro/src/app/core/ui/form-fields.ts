@@ -1,11 +1,5 @@
 import { Component, computed, input, model, signal } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle } from '@angular/material/datepicker';
-import { MatInput } from '@angular/material/input';
-import { MatOption, MatSelect } from '@angular/material/select';
-import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { Icon } from './icon';
 
 export interface Option {
@@ -13,7 +7,112 @@ export interface Option {
   label: string;
 }
 
-/** Premier message d'erreur d'un champ une fois touché, sinon chaîne vide. */
+const FIELD_STYLES = `
+  :host { display: block; }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .field > span,
+  .check span {
+    color: #5c6b7a;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  input,
+  select,
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid #d5dee8;
+    border-radius: 8px;
+    background-color: #eef2f6;
+    color: #000;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  input,
+  select { height: 34px; padding: 0 10px; }
+  textarea {
+    min-height: 76px;
+    padding: 8px 10px;
+    resize: vertical;
+    line-height: 1.4;
+  }
+  select {
+    padding-right: 28px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%235c6b7a' d='M1.4.6 6 5.2 10.6.6 12 2 6 8 0 2z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+  select[multiple] {
+    height: auto;
+    min-height: 96px;
+    padding: 6px;
+    background-image: none;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: #0f6cbd;
+    background-color: #fff;
+    outline: 3px solid rgba(15, 108, 189, 0.16);
+    outline-offset: 0;
+  }
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+  .hint,
+  small {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .hint { color: #8b98a5; font-weight: 500; }
+  small { color: #a52640; }
+  .password { position: relative; }
+  .password input { padding-right: 40px; }
+  .reveal {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #5c6b7a;
+    transform: translateY(-50%);
+    cursor: pointer;
+  }
+  .reveal app-icon { --icon-size: 18px; }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    color: #1b2430;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .check input {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+  }
+`;
+
 function visibleError(field: FieldTree<string> | FieldTree<boolean> | FieldTree<Date | null>): string {
   const state = field();
   return state.touched() && state.invalid() ? (state.errors()[0]?.message ?? 'Valeur invalide.') : '';
@@ -21,24 +120,17 @@ function visibleError(field: FieldTree<string> | FieldTree<boolean> | FieldTree<
 
 @Component({
   selector: 'app-text-field',
-  imports: [FormField, MatFormField, MatLabel, MatHint, MatError, MatInput, MatSuffix, MatIconButton, Icon],
+  imports: [FormField, Icon],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ label() }}</mat-label>
+    <label class="field">
+      <span>{{ label() }}</span>
       @if (multiline()) {
-        <textarea matInput rows="3" [formField]="field()"></textarea>
-      } @else {
-        <input
-          matInput
-          autocomplete="off"
-          [attr.inputmode]="inputmode()"
-          [type]="inputType()"
-          [formField]="field()"
-        />
-        @if (revealable()) {
+        <textarea rows="3" autocomplete="off" [formField]="field()"></textarea>
+      } @else if (revealable()) {
+        <span class="password">
+          <input autocomplete="off" [attr.inputmode]="inputmode()" [type]="inputType()" [formField]="field()" />
           <button
-            mat-icon-button
-            matSuffix
+            class="reveal"
             type="button"
             [attr.aria-label]="revealed() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
             [attr.aria-pressed]="revealed()"
@@ -46,24 +138,19 @@ function visibleError(field: FieldTree<string> | FieldTree<boolean> | FieldTree<
           >
             <app-icon [name]="revealed() ? 'visibility_off' : 'visibility'" />
           </button>
-        }
+        </span>
+      } @else {
+        <input autocomplete="off" [attr.inputmode]="inputmode()" [type]="inputType()" [formField]="field()" />
       }
       @if (hint()) {
-        <mat-hint>{{ hint() }}</mat-hint>
+        <p class="hint">{{ hint() }}</p>
       }
       @if (error()) {
-        <mat-error>{{ error() }}</mat-error>
+        <small>{{ error() }}</small>
       }
-    </mat-form-field>
+    </label>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    mat-form-field {
-      width: 100%;
-    }
-  `,
+  styles: FIELD_STYLES,
 })
 export class TextField {
   readonly field = input.required<FieldTree<string>>();
@@ -72,7 +159,6 @@ export class TextField {
   readonly inputmode = input<string | null>(null);
   readonly type = input('text');
   readonly multiline = input(false);
-  /** Champ de mot de passe : ajoute le bouton « afficher ». */
   readonly revealable = input(false);
   protected readonly revealed = signal(false);
   protected readonly inputType = computed(() => (this.revealable() && this.revealed() ? 'text' : this.type()));
@@ -81,40 +167,32 @@ export class TextField {
 
 @Component({
   selector: 'app-select-field',
-  imports: [FormField, MatFormField, MatLabel, MatHint, MatError, MatSelect, MatOption],
+  imports: [FormField],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ label() }}</mat-label>
-      <mat-select [formField]="field()">
+    <label class="field">
+      <span>{{ label() }}</span>
+      <select [formField]="field()">
         @if (emptyLabel()) {
-          <mat-option value="">{{ emptyLabel() }}</mat-option>
+          <option value="">{{ emptyLabel() }}</option>
         }
         @for (option of options(); track option.value) {
-          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          <option [value]="option.value">{{ option.label }}</option>
         }
-      </mat-select>
+      </select>
       @if (hint()) {
-        <mat-hint>{{ hint() }}</mat-hint>
+        <p class="hint">{{ hint() }}</p>
       }
       @if (error()) {
-        <mat-error>{{ error() }}</mat-error>
+        <small>{{ error() }}</small>
       }
-    </mat-form-field>
+    </label>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    mat-form-field {
-      width: 100%;
-    }
-  `,
+  styles: FIELD_STYLES,
 })
 export class SelectField {
   readonly field = input.required<FieldTree<string>>();
   readonly label = input.required<string>();
   readonly options = input.required<readonly Option[]>();
-  /** Libellé de l'option « aucune valeur ». Vide : le champ n'a pas d'option vide. */
   readonly emptyLabel = input('');
   readonly hint = input('');
   protected readonly error = computed(() => visibleError(this.field()));
@@ -122,89 +200,65 @@ export class SelectField {
 
 @Component({
   selector: 'app-toggle-field',
-  imports: [FormField, MatSlideToggle],
-  template: `<mat-slide-toggle [formField]="field()">{{ label() }}</mat-slide-toggle>`,
-  styles: `
-    :host {
-      display: block;
-    }
+  imports: [FormField],
+  template: `
+    <label class="check">
+      <input type="checkbox" [formField]="field()" />
+      <span>{{ label() }}</span>
+    </label>
   `,
+  styles: FIELD_STYLES,
 })
 export class ToggleField {
   readonly field = input.required<FieldTree<boolean>>();
   readonly label = input.required<string>();
 }
 
-/** Choix multiple relié à un signal ordinaire (pas à un champ de formulaire). */
 @Component({
   selector: 'app-multi-select-field',
-  imports: [MatFormField, MatLabel, MatHint, MatSelect, MatOption],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ label() }}</mat-label>
-      <mat-select multiple [value]="value()" (selectionChange)="value.set($event.value)">
+    <label class="field">
+      <span>{{ label() }}</span>
+      <select multiple [attr.aria-label]="label()" (change)="onChange($event)">
         @for (option of options(); track option.value) {
-          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          <option [value]="option.value" [selected]="value().includes(option.value)">{{ option.label }}</option>
         }
-      </mat-select>
+      </select>
       @if (hint()) {
-        <mat-hint>{{ hint() }}</mat-hint>
+        <p class="hint">{{ hint() }}</p>
       }
-    </mat-form-field>
+    </label>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    mat-form-field {
-      width: 100%;
-    }
-  `,
+  styles: FIELD_STYLES,
 })
 export class MultiSelectField {
   readonly value = model.required<string[]>();
   readonly label = input.required<string>();
   readonly options = input.required<readonly Option[]>();
   readonly hint = input('');
+
+  protected onChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.value.set(Array.from(select.selectedOptions).map((option) => option.value));
+  }
 }
 
-/** Date choisie dans un calendrier. La valeur est une Date locale ; voir toIsoDate pour l'API. */
 @Component({
   selector: 'app-date-field',
-  imports: [
-    FormField,
-    MatFormField,
-    MatLabel,
-    MatHint,
-    MatError,
-    MatSuffix,
-    MatInput,
-    MatDatepicker,
-    MatDatepickerInput,
-    MatDatepickerToggle,
-  ],
+  imports: [FormField],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ label() }}</mat-label>
-      <input matInput autocomplete="off" placeholder="jj/mm/aaaa" [matDatepicker]="picker" [formField]="field()" />
-      <mat-datepicker-toggle matSuffix [for]="picker" />
-      <mat-datepicker #picker />
+    <label class="field">
+      <span>{{ label() }}</span>
+      <input type="date" autocomplete="off" [formField]="field()" />
       @if (hint()) {
-        <mat-hint>{{ hint() }}</mat-hint>
+        <p class="hint">{{ hint() }}</p>
       }
       @if (error()) {
-        <mat-error>{{ error() }}</mat-error>
+        <small>{{ error() }}</small>
       }
-    </mat-form-field>
+    </label>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    mat-form-field {
-      width: 100%;
-    }
-  `,
+  styles: FIELD_STYLES,
 })
 export class DateField {
   readonly field = input.required<FieldTree<Date | null>>();

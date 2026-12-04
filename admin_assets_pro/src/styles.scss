@@ -55,6 +55,31 @@ table {
   box-shadow: none;
 }
 
+.asset-import-dialog .mat-mdc-dialog-surface {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.asset-sheet-dialog .mat-mdc-dialog-surface {
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.mat-mdc-button .mdc-button__label,
+.mat-mdc-unelevated-button .mdc-button__label,
+.mat-mdc-outlined-button .mdc-button__label,
+.mat-mdc-menu-item .mat-mdc-menu-item-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+}
+
 :focus-visible {
   outline: 2px solid #0f6cbd;
   outline-offset: 2px;
@@ -64,6 +89,28 @@ table {
 .mat-mdc-icon-button.mat-mdc-button-base {
   min-width: 32px;
   min-height: 32px;
+}
+
+.mat-mdc-form-field-infix input,
+.mat-mdc-form-field-infix textarea,
+.mat-mdc-select-value,
+.mat-mdc-select-min-line {
+  color: #000;
+  font-weight: 700;
+}
+
+.mdc-text-field--outlined:not(.mdc-text-field--disabled) .mat-mdc-form-field-flex {
+  background: #eef2f6;
+  border-radius: 8px;
+}
+
+.mat-mdc-header-row {
+  background: #3d4d5c;
+}
+
+th.mat-mdc-header-cell {
+  background: #3d4d5c;
+  color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {

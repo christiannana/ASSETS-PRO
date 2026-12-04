@@ -299,6 +299,14 @@ async function readDateStyles(
  * row, as a stream: only the shared strings and the styles are held in memory. Returns the
  * rows lazily; stopping the iteration releases the underlying streams.
  */
+/** Number of worksheets declared in the workbook. */
+export async function countXlsxSheets(buffer: Buffer): Promise<number> {
+  const entries = new Map(readZipDirectory(buffer).map((entry) => [entry.name, entry]));
+  const workbook = new Workbook(buffer, entries);
+  const info = await readWorkbookInfo(workbook);
+  return info.sheets.length;
+}
+
 export async function* readXlsxSheet(
   buffer: Buffer,
   sheetName: string,

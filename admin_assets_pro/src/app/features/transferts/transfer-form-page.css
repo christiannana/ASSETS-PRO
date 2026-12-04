@@ -88,12 +88,12 @@ table {
 }
 
 th {
-  padding: 8px 12px;
-  background: #f4f7fb;
-  color: #5c6b7a;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  padding: 5px 8px;
+  background: #3d4d5c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-align: left;
   text-transform: uppercase;
 }

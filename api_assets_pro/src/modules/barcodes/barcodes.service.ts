@@ -5,10 +5,15 @@ import {
   isValidEan13,
   replacementBarcodeValue,
 } from '../../common/assets/codes';
-import { conflict, unprocessable } from '../../common/referentials/http';
+import { paginate, parseSort } from '../../common/pagination/pagination.util';
+import { conflict, notFound, unprocessable } from '../../common/referentials/http';
+import { escapeLikePattern } from '../../database/sql.util';
 import { SiteScope } from '../auth/authorization/site-scope.service';
+import { assetScopeSql } from '../assets/assets-sql';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
+import { renderBarcodeLabels } from './barcode-labels';
+import { BarcodesQueryDto } from './dto/barcodes-query.dto';
 import { Barcode } from './entities/barcode.entity';
 import { BarcodeType } from './enums/barcode-type.enum';
 
@@ -136,12 +141,11 @@ export class BarcodesService {
       `/* codes-resolution-barres */
        SELECT cb.valeur AS "valeur", cb.actif AS "actif", b.id AS "bienId",
               b.code_bien AS "codeBien", b.deleted_at AS "bienSupprime",
-              l.site_id AS "siteId"
+              z.site_id AS "siteId"
        FROM codes_barres cb
        INNER JOIN biens_immos b ON b.id = cb.bien_id
        LEFT JOIN emplacements e ON e.id = b.emplacement_id
        LEFT JOIN zones z ON z.id = e.zone_id
-       LEFT JOIN localisations l ON l.id = z.localisation_id
        WHERE cb.deleted_at IS NULL AND cb.valeur = ANY($1::text[])`,
       [distinct],
     );
@@ -163,11 +167,10 @@ export class BarcodesService {
         `/* codes-resolution-codes-bien */
          SELECT lower(b.code_bien) AS "valeur", true AS "actif", b.id AS "bienId",
                 b.code_bien AS "codeBien", b.deleted_at AS "bienSupprime",
-                l.site_id AS "siteId"
+                z.site_id AS "siteId"
          FROM biens_immos b
          LEFT JOIN emplacements e ON e.id = b.emplacement_id
          LEFT JOIN zones z ON z.id = e.zone_id
-         LEFT JOIN localisations l ON l.id = z.localisation_id
          WHERE b.deleted_at IS NULL AND lower(b.code_bien) = ANY($1::text[])`,
         [remaining.map((value) => value.toLowerCase())],
       );
@@ -202,7 +205,6 @@ export class BarcodesService {
        SELECT b.id, b.code_bien AS "codeBien", b.designation, b.etat, b.statut,
               b.deleted_at AS "bienSupprime",
               s.id AS "siteId", s.code AS "siteCode", s.nom AS "siteNom",
-              l.id AS "localisationId", l.code AS "localisationCode", l.nom AS "localisationNom",
               z.id AS "zoneId", z.code AS "zoneCode", z.nom AS "zoneNom",
               e.id AS "emplacementId", e.code AS "emplacementCode", e.nom AS "emplacementNom",
               sv.id AS "serviceId", sv.code AS "serviceCode", sv.nom AS "serviceNom",
@@ -210,8 +212,7 @@ export class BarcodesService {
        FROM biens_immos b
        LEFT JOIN emplacements e ON e.id = b.emplacement_id
        LEFT JOIN zones z ON z.id = e.zone_id
-       LEFT JOIN localisations l ON l.id = z.localisation_id
-       LEFT JOIN sites s ON s.id = l.site_id
+       LEFT JOIN sites s ON s.id = z.site_id
        LEFT JOIN services sv ON sv.id = b.service_id
        LEFT JOIN codes_barres cb
          ON cb.bien_id = b.id AND cb.deleted_at IS NULL
@@ -256,11 +257,6 @@ export class BarcodesService {
       emplacement: row.emplacementId
         ? {
             site: { id: row.siteId, code: row.siteCode, nom: row.siteNom },
-            localisation: {
-              id: row.localisationId,
-              code: row.localisationCode,
-              nom: row.localisationNom,
-            },
             zone: { id: row.zoneId, code: row.zoneCode, nom: row.zoneNom },
             emplacement: {
               id: row.emplacementId,
@@ -321,6 +317,107 @@ export class BarcodesService {
     return manager.findOneByOrFail(Barcode, { id });
   }
 
+  async findAll(
+    manager: EntityManager,
+    query: BarcodesQueryDto,
+    scope: SiteScope,
+  ) {
+    const params: unknown[] = [];
+    const where = ['cb.deleted_at IS NULL', 'b.deleted_at IS NULL'];
+    const scopeClause = assetScopeSql(scope, params);
+    if (query.actif !== undefined) {
+      params.push(query.actif);
+      where.push(`cb.actif = $${params.length}`);
+    }
+    if (query.search) {
+      params.push(`%${escapeLikePattern(query.search)}%`);
+      where.push(
+        `(cb.valeur ILIKE $${params.length} OR b.code_bien ILIKE $${params.length} OR b.designation ILIKE $${params.length})`,
+      );
+    }
+    const from = `
+      FROM codes_barres cb
+      INNER JOIN biens_immos b ON b.id = cb.bien_id
+      INNER JOIN emplacements e ON e.id = b.emplacement_id
+      INNER JOIN zones z ON z.id = e.zone_id
+      INNER JOIN sites s ON s.id = z.site_id
+    `;
+    const whereSql = `WHERE ${where.join(' AND ')} ${scopeClause}`;
+    const [{ total }] = await manager.query<{ total: string }[]>(
+      `SELECT count(*)::int AS total ${from} ${whereSql}`,
+      params,
+    );
+    const sort = parseSort(
+      query.sort,
+      {
+        valeur: 'cb.valeur',
+        type: 'cb.type',
+        actif: 'cb.actif',
+        codeBien: 'b.code_bien',
+        genereLe: 'cb.genere_le',
+      },
+      [{ column: 'cb.genere_le', direction: 'DESC' }],
+    );
+    const order = sort.map((item) => `${item.column} ${item.direction}`).join(', ');
+    const page = query.page;
+    const limit = query.limit;
+    const dataParams = [...params, limit, (page - 1) * limit];
+    const rows = await manager.query<BarcodeListRow[]>(
+      `SELECT cb.id, cb.valeur, cb.type, cb.actif,
+              cb.genere_le AS "genereLe", cb.desactive_le AS "desactiveLe",
+              b.id AS "bienId", b.code_bien AS "codeBien", b.designation
+       ${from}
+       ${whereSql}
+       ORDER BY ${order}
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      dataParams,
+    );
+    return paginate(
+      rows.map((row) => ({
+        id: row.id,
+        valeur: row.valeur,
+        type: row.type,
+        actif: row.actif,
+        genereLe: row.genereLe,
+        desactiveLe: row.desactiveLe,
+        bien: {
+          id: row.bienId,
+          codeBien: row.codeBien,
+          designation: row.designation,
+        },
+      })),
+      Number(total),
+      { page, limit },
+    );
+  }
+
+  async labels(manager: EntityManager, ids: string[], scope: SiteScope): Promise<Buffer> {
+    const params: unknown[] = [ids];
+    const scopeClause = assetScopeSql(scope, params);
+    const rows = await manager.query<BarcodeLabelRow[]>(
+      `SELECT cb.id, cb.valeur, cb.type, cb.actif,
+              b.code_bien AS "codeBien", b.designation
+       FROM codes_barres cb
+       INNER JOIN biens_immos b ON b.id = cb.bien_id AND b.deleted_at IS NULL
+       INNER JOIN emplacements e ON e.id = b.emplacement_id
+       INNER JOIN zones z ON z.id = e.zone_id
+       INNER JOIN sites s ON s.id = z.site_id
+       WHERE cb.deleted_at IS NULL AND cb.id = ANY($1::uuid[])
+       ${scopeClause}`,
+      params,
+    );
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const ordered: BarcodeLabelRow[] = [];
+    for (const id of ids) {
+      const row = byId.get(id);
+      if (!row) {
+        throw notFound('Certains codes-barres sont introuvables.');
+      }
+      ordered.push(row);
+    }
+    return renderBarcodeLabels(ordered);
+  }
+
   async render(
     manager: EntityManager,
     id: string,
@@ -335,8 +432,7 @@ export class BarcodesService {
        INNER JOIN biens_immos b ON b.id = cb.bien_id AND b.deleted_at IS NULL
        LEFT JOIN emplacements e ON e.id = b.emplacement_id
        LEFT JOIN zones z ON z.id = e.zone_id
-       LEFT JOIN localisations l ON l.id = z.localisation_id
-       LEFT JOIN sites s ON s.id = l.site_id
+       LEFT JOIN sites s ON s.id = z.site_id
        WHERE cb.id = $1 AND cb.deleted_at IS NULL`,
       [id],
     );
@@ -365,6 +461,27 @@ function unknownBarcode(): never {
   });
 }
 
+interface BarcodeLabelRow {
+  id: string;
+  valeur: string;
+  type: BarcodeType;
+  actif: boolean;
+  codeBien: string;
+  designation: string;
+}
+
+interface BarcodeListRow {
+  id: string;
+  valeur: string;
+  type: BarcodeType;
+  actif: boolean;
+  genereLe: Date;
+  desactiveLe: Date | null;
+  bienId: string;
+  codeBien: string;
+  designation: string;
+}
+
 interface ScanRow {
   id: string;
   codeBien: string;
@@ -375,9 +492,6 @@ interface ScanRow {
   siteId: string | null;
   siteCode: string | null;
   siteNom: string | null;
-  localisationId: string | null;
-  localisationCode: string | null;
-  localisationNom: string | null;
   zoneId: string | null;
   zoneCode: string | null;
   zoneNom: string | null;

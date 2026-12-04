@@ -35,14 +35,13 @@ export interface StoredFile {
  * Identifiers are fixed constants, never user input: they are interpolated into SQL.
  */
 export interface DocumentLink {
-  table: 'biens_documents' | 'transferts_documents' | 'campagnes_documents';
-  ownerColumn: 'bien_id' | 'transfert_id' | 'campagne_id';
+  table: 'biens_documents' | 'transferts_documents';
+  ownerColumn: 'bien_id' | 'transfert_id';
 }
 
 export const DOCUMENT_LINKS = {
   bien: { table: 'biens_documents', ownerColumn: 'bien_id' },
   transfert: { table: 'transferts_documents', ownerColumn: 'transfert_id' },
-  campagne: { table: 'campagnes_documents', ownerColumn: 'campagne_id' },
 } as const satisfies Record<string, DocumentLink>;
 
 export interface AttachDocumentInput {
@@ -129,7 +128,7 @@ export class DocumentsService {
   }
 
   /**
-   * Removes the link; a document left without any link (asset, transfer or campaign)
+   * Removes the link; a document left without any link (asset or transfer)
    * is soft-deleted. Its file stays on disk so that it can be restored.
    * Returns false when the owner had no such document.
    */
@@ -153,8 +152,7 @@ export class DocumentsService {
     const [left] = await manager.query<{ n: number }[]>(
       `SELECT (
          (SELECT count(*) FROM biens_documents WHERE document_id = $1) +
-         (SELECT count(*) FROM transferts_documents WHERE document_id = $1) +
-         (SELECT count(*) FROM campagnes_documents WHERE document_id = $1)
+         (SELECT count(*) FROM transferts_documents WHERE document_id = $1)
        )::int AS n`,
       [documentId],
     );

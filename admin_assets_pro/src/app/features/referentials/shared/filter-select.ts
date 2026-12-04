@@ -1,28 +1,49 @@
 import { Component, computed, inject, input, output, resource } from '@angular/core';
 import { LookupService } from '../../../core/api/lookups';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { Option } from '../../../core/ui/form-fields';
 import { FilterDef, FilterValues } from './referential-config';
 
 /** Filtre déroulant d'une liste. Ses options peuvent dépendre d'autres filtres. */
 @Component({
   selector: 'app-filter-select',
-  imports: [MatFormField, MatLabel, MatSelect, MatOption],
   template: `
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ def().label }}</mat-label>
-      <mat-select [value]="current()" (selectionChange)="changed.emit($event.value)">
-        <mat-option value="">{{ def().emptyLabel ?? 'Tous' }}</mat-option>
+    <label class="filter">
+      <span>{{ def().label }}</span>
+      <select [value]="current()" (change)="onChange($event)">
+        <option value="">{{ def().emptyLabel ?? 'Tous' }}</option>
         @for (option of options(); track option.value) {
-          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          <option [value]="option.value">{{ option.label }}</option>
         }
-      </mat-select>
-    </mat-form-field>
+      </select>
+    </label>
   `,
   styles: `
-    mat-form-field {
-      width: 190px;
+    .filter {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      color: #5c6b7a;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    select {
+      box-sizing: border-box;
+      width: 100%;
+      height: 28px;
+      padding: 0 8px;
+      border: 1px solid #d5dee8;
+      border-radius: 6px;
+      background: #eef2f6;
+      color: #000;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    select:focus {
+      border-color: #0f6cbd;
+      outline: 2px solid rgba(15, 108, 189, 0.18);
+      outline-offset: 0;
     }
   `,
 })
@@ -50,4 +71,8 @@ export class FilterSelect {
   });
 
   protected readonly options = computed<Option[]>(() => this.loaded.value() ?? []);
+
+  protected onChange(event: Event): void {
+    this.changed.emit((event.target as HTMLSelectElement).value);
+  }
 }

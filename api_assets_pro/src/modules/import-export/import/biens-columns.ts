@@ -24,7 +24,13 @@ export interface BiensColumn {
 export const BIENS_SHEET = 'Biens';
 
 /** Maximum number of data rows of an import file. */
-export const MAX_IMPORT_ROWS = 10_000;
+export const MAX_IMPORT_ROWS = 2_500;
+
+/** Maximum number of worksheets in an import workbook. */
+export const MAX_IMPORT_SHEETS = 2;
+
+/** Maximum size of an import workbook. */
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 /** Number of erroneous rows kept in the error report of a job. */
 export const MAX_REPORTED_ERROR_ROWS = 1_000;
@@ -56,18 +62,10 @@ export const BIENS_COLUMNS: readonly BiensColumn[] = [
     width: 14,
   },
   {
-    key: 'localisation',
-    required: true,
-    kind: 'text',
-    description: 'Code de la localisation du site.',
-    example: 'BAT-A',
-    width: 16,
-  },
-  {
     key: 'zone',
     required: true,
     kind: 'text',
-    description: 'Code de la zone de la localisation.',
+    description: 'Code de la zone du site.',
     example: 'ETAGE-1',
     width: 14,
   },
@@ -76,7 +74,7 @@ export const BIENS_COLUMNS: readonly BiensColumn[] = [
     required: true,
     kind: 'text',
     description:
-      'Code de l’emplacement de la zone (un code d’emplacement n’est unique que dans sa zone : les quatre colonnes site, localisation, zone et emplacement sont nécessaires).',
+      'Code de l’emplacement de la zone (un code d’emplacement n’est unique que dans sa zone : les colonnes site, zone et emplacement sont nécessaires).',
     example: 'BUREAU-12',
     width: 16,
   },
@@ -265,6 +263,16 @@ export const BIENS_COLUMNS: readonly BiensColumn[] = [
     description: 'Description libre (5 000 caractères au plus).',
     example: '',
     width: 34,
+  },
+  {
+    key: 'url_photo',
+    required: false,
+    kind: 'text',
+    maxLength: 2000,
+    description:
+      'Adresse https de la photo du bien (2 000 caractères au plus). Laisser vide s’il n’y en a pas.',
+    example: 'https://exemple.test/photos/bien-1.jpg',
+    width: 42,
   },
 ];
 

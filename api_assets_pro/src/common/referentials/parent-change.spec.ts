@@ -10,7 +10,7 @@ describe('parentChangeBlocked', () => {
   });
 
   it('cherche les biens dans le sous-arbre, pas seulement sur l’élément', () => {
-    expect(parentMoveAssetSql('localisation')).toContain('localisation_id');
+    expect(parentMoveAssetSql('zone')).toContain('zone_id');
     expect(parentMoveAssetSql('service')).toContain('WITH RECURSIVE');
     expect(parentMoveAssetSql('emplacement')).toContain('emplacement_id');
     expect(parentMoveAssetSql('categorie')).toContain('categorie_id');

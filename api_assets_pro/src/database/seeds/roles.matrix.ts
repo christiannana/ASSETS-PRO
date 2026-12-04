@@ -13,7 +13,6 @@ const ALL_CODES = PERMISSION_CATALOG.map((permission) => permission.code);
 
 const PATRIMOINE_RESOURCES = [
   'sites',
-  'localisations',
   'zones',
   'emplacements',
   'services',
@@ -25,14 +24,13 @@ const PATRIMOINE_RESOURCES = [
   'codes-barres',
   'documents',
   'transferts',
-  'campagnes-inventaire',
+  'inventaires',
   'amortissements',
   'import-export',
 ];
 
 const REFERENTIAL_RESOURCES = [
   'sites',
-  'localisations',
   'zones',
   'emplacements',
   'services',
@@ -95,13 +93,13 @@ export const ROLE_MATRIX: readonly RoleDefinition[] = [
     code: ROLE_CODES.AGENT_INVENTAIRE,
     libelle: "Agent d'inventaire",
     description:
-      "Réalise les scans des campagnes d'inventaire auxquelles il est affecté.",
+      'Se connecte à l’application mobile et enregistre l’inventaire d’un ou plusieurs biens.',
     permissions: [
       ...readOf(REFERENTIAL_RESOURCES),
       'biens:read',
       'codes-barres:read',
-      'campagnes-inventaire:read',
-      'campagnes-inventaire:scanner',
+      'inventaires:read',
+      'inventaires:create',
       'documents:read',
       'documents:create',
     ],

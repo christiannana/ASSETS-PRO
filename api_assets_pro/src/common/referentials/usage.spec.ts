@@ -4,13 +4,13 @@ describe('usageCounts', () => {
   it('ignore les comptes nuls et nomme les tables concernées', () => {
     expect(
       usageCounts('site', {
-        localisations: 2,
+        zones: 2,
         users: 0,
         services: '1',
         biens_immos: 0,
       }),
     ).toEqual([
-      { table: 'localisations', nombre: 2 },
+      { table: 'zones', nombre: 2 },
       { table: 'services', nombre: 1 },
     ]);
   });

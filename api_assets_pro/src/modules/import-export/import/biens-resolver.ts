@@ -47,13 +47,8 @@ export interface ResolvedAssetRow {
 
 const SEPARATOR = '\u0001';
 
-export function placeKey(
-  site: string,
-  localisation: string,
-  zone: string,
-  emplacement: string,
-): string {
-  return [site, localisation, zone, emplacement]
+export function placeKey(site: string, zone: string, emplacement: string): string {
+  return [site, zone, emplacement]
     .map((part) => part.toLowerCase())
     .join(SEPARATOR);
 }
@@ -84,12 +79,12 @@ export function resolveBiensRows(
       fail('categorie', `Catégorie introuvable (code « ${row.categorie} »).`);
     }
     const place = references.places.get(
-      placeKey(row.site, row.localisation, row.zone, row.emplacement),
+      placeKey(row.site, row.zone, row.emplacement),
     );
     if (!place) {
       fail(
         'emplacement',
-        'Emplacement introuvable : vérifiez la combinaison des codes site, localisation, zone et emplacement.',
+        'Emplacement introuvable : vérifiez la combinaison des codes site, zone et emplacement.',
       );
     }
     const serviceId = lookup(

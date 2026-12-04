@@ -3,9 +3,6 @@ import { NgOptimizedImage } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormField, form, required } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatError, MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { Icon } from '../../core/ui/icon';
@@ -13,18 +10,7 @@ import { passwordPolicyError } from './password-policy';
 
 @Component({
   selector: 'app-change-password-page',
-  imports: [
-    NgOptimizedImage,
-    FormField,
-    MatButton,
-    MatIconButton,
-    MatFormField,
-    MatLabel,
-    MatError,
-    MatSuffix,
-    MatInput,
-    Icon,
-  ],
+  imports: [NgOptimizedImage, FormField, Icon],
   templateUrl: './change-password-page.html',
   styleUrl: './auth-card.css',
 })

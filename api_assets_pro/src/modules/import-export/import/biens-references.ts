@@ -90,7 +90,7 @@ export async function loadImportReferences(
   const tuples = new Map<string, ParsedAssetRow>();
   for (const row of rows) {
     tuples.set(
-      placeKey(row.site, row.localisation, row.zone, row.emplacement),
+      placeKey(row.site, row.zone, row.emplacement),
       row,
     );
   }
@@ -98,33 +98,28 @@ export async function loadImportReferences(
     const list = [...tuples.values()];
     const params: unknown[] = [
       list.map((row) => row.site.toLowerCase()),
-      list.map((row) => row.localisation.toLowerCase()),
       list.map((row) => row.zone.toLowerCase()),
       list.map((row) => row.emplacement.toLowerCase()),
     ];
     let scopeSql = '';
     if (!scope.tous) {
       params.push([...scope.siteIds]);
-      scopeSql = 'AND s.id = ANY($5::uuid[])';
+      scopeSql = 'AND s.id = ANY($4::uuid[])';
     }
     const found = await manager.query<
       {
         id: string;
         siteCode: string;
         sc: string;
-        lc: string;
         zc: string;
         ec: string;
       }[]
     >(
       `SELECT e.id, s.code AS "siteCode",
-              lower(s.code) AS sc, lower(l.code) AS lc,
-              lower(z.code) AS zc, lower(e.code) AS ec
-       FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS t(sc, lc, zc, ec)
+              lower(s.code) AS sc, lower(z.code) AS zc, lower(e.code) AS ec
+       FROM unnest($1::text[], $2::text[], $3::text[]) AS t(sc, zc, ec)
        INNER JOIN sites s ON lower(s.code) = t.sc AND s.deleted_at IS NULL
-       INNER JOIN localisations l ON l.site_id = s.id AND lower(l.code) = t.lc
-         AND l.deleted_at IS NULL
-       INNER JOIN zones z ON z.localisation_id = l.id AND lower(z.code) = t.zc
+       INNER JOIN zones z ON z.site_id = s.id AND lower(z.code) = t.zc
          AND z.deleted_at IS NULL
        INNER JOIN emplacements e ON e.zone_id = z.id AND lower(e.code) = t.ec
          AND e.deleted_at IS NULL
@@ -132,7 +127,7 @@ export async function loadImportReferences(
       params,
     );
     for (const row of found) {
-      places.set(placeKey(row.sc, row.lc, row.zc, row.ec), {
+      places.set(placeKey(row.sc, row.zc, row.ec), {
         id: row.id,
         siteCode: row.siteCode,
       });

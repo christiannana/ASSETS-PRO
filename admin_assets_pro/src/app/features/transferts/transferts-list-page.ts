@@ -1,28 +1,4 @@
 import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
-import {
-  MatDatepicker,
-  MatDatepickerInput,
-  MatDatepickerInputEvent,
-  MatDatepickerToggle,
-} from '@angular/material/datepicker';
-import { MatFormField, MatLabel, MatPrefix, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
-import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatOption, MatSelect } from '@angular/material/select';
-import {
-  MatCell,
-  MatCellDef,
-  MatColumnDef,
-  MatHeaderCell,
-  MatHeaderCellDef,
-  MatHeaderRow,
-  MatHeaderRowDef,
-  MatRow,
-  MatRowDef,
-  MatTable,
-} from '@angular/material/table';
-import { MatTooltip } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
@@ -31,10 +7,9 @@ import { QueryValue } from '../../core/api/http-params';
 import { Page } from '../../core/api/models/page';
 import { TransferListItem } from '../../core/api/models/transfers';
 import { SessionStore } from '../../core/auth/session-store';
-import { formatDateTime, toIsoDate } from '../../core/ui/date-format';
+import { fromIsoDate, formatDateTime, toIsoDate } from '../../core/ui/date-format';
 import { Icon } from '../../core/ui/icon';
 import { optionsOf, statusLabel, TRANSFER_STATUS, TRANSFER_TYPE } from '../../core/ui/labels';
-import { PageHeader } from '../../core/ui/page-header';
 import { StatusTag } from '../../core/ui/status-tag';
 import { FilterSelect } from '../referentials/shared/filter-select';
 import { FilterDef, FilterValues } from '../referentials/shared/referential-config';
@@ -52,37 +27,7 @@ const SORTS = [
 /** Liste des transferts : filtres de l'API, tri et pagination côté serveur. */
 @Component({
   selector: 'app-transferts-list-page',
-  imports: [
-    RouterLink,
-    MatButton,
-    MatIconButton,
-    MatFormField,
-    MatLabel,
-    MatPrefix,
-    MatSuffix,
-    MatInput,
-    MatSelect,
-    MatOption,
-    MatPaginator,
-    MatDatepicker,
-    MatDatepickerInput,
-    MatDatepickerToggle,
-    MatTable,
-    MatColumnDef,
-    MatHeaderCell,
-    MatHeaderCellDef,
-    MatCell,
-    MatCellDef,
-    MatHeaderRow,
-    MatHeaderRowDef,
-    MatRow,
-    MatRowDef,
-    MatTooltip,
-    Icon,
-    PageHeader,
-    StatusTag,
-    FilterSelect,
-  ],
+  imports: [RouterLink, Icon, StatusTag, FilterSelect],
   templateUrl: './transferts-list-page.html',
   styleUrl: './transferts-list-page.css',
 })
@@ -149,6 +94,30 @@ export class TransfertsListPage {
 
   protected readonly rows = computed(() => this.page()?.data ?? []);
   protected readonly total = computed(() => this.page()?.meta.total ?? 0);
+  protected readonly pageCount = computed(() => {
+    const total = this.total();
+    return total === 0 ? 1 : Math.ceil(total / this.pageSize());
+  });
+  protected readonly rangeLabel = computed(() => {
+    const total = this.total();
+    if (total === 0) {
+      return '0 transfert';
+    }
+    const start = this.pageIndex() * this.pageSize() + 1;
+    const end = Math.min(total, start + this.pageSize() - 1);
+    return `${start}–${end} sur ${total}`;
+  });
+  protected readonly activeFilters = computed(() => {
+    let count = this.search() !== '' ? 1 : 0;
+    count += Object.values(this.filters()).filter((value) => value !== '').length;
+    if (this.dateFrom()) {
+      count += 1;
+    }
+    if (this.dateTo()) {
+      count += 1;
+    }
+    return count;
+  });
   protected readonly errorLine = computed(() => {
     const error: unknown = this.list.error();
     return error ? toApiError(error).message : null;
@@ -193,8 +162,17 @@ export class TransfertsListPage {
     this.pageIndex.set(0);
   }
 
-  protected setDate(target: 'from' | 'to', event: MatDatepickerInputEvent<Date>): void {
-    (target === 'from' ? this.dateFrom : this.dateTo).set(event.value);
+  protected iso(date: Date | null): string {
+    return toIsoDate(date);
+  }
+
+  protected selectValue(event: Event): string {
+    return (event.target as HTMLSelectElement).value;
+  }
+
+  protected setDate(target: 'from' | 'to', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    (target === 'from' ? this.dateFrom : this.dateTo).set(fromIsoDate(value));
     this.pageIndex.set(0);
   }
 
@@ -218,9 +196,21 @@ export class TransfertsListPage {
     this.pageIndex.set(0);
   }
 
-  protected onPage(event: PageEvent): void {
-    this.pageSize.set(event.pageSize);
-    this.pageIndex.set(event.pageIndex);
+  protected setPageSize(event: Event): void {
+    this.pageSize.set(Number((event.target as HTMLSelectElement).value));
+    this.pageIndex.set(0);
+  }
+
+  protected previousPage(): void {
+    if (this.pageIndex() > 0) {
+      this.pageIndex.update((value) => value - 1);
+    }
+  }
+
+  protected nextPage(): void {
+    if (this.pageIndex() + 1 < this.pageCount()) {
+      this.pageIndex.update((value) => value + 1);
+    }
   }
 
   protected reload(): void {

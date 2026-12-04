@@ -1,39 +1,35 @@
-<mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
-  <mat-label>Ajouter un bien</mat-label>
-  <app-icon matPrefix name="search" />
+<label class="picker">
+  <span>Ajouter un bien</span>
   <input
-    matInput
     type="search"
     autocomplete="off"
     placeholder="Code, désignation ou numéro de série (2 caractères minimum)"
-    [matAutocomplete]="auto"
     [value]="text()"
     [disabled]="full()"
     (input)="onInput($event)"
   />
-  <mat-autocomplete
-    #auto="matAutocomplete"
-    [displayWith]="blank"
-    (optionSelected)="onSelected($event)"
-  >
+</label>
+@if (searching()) {
+  <ul class="results">
     @if (errorLine(); as message) {
-      <mat-option disabled>{{ message }}</mat-option>
+      <li class="muted">{{ message }}</li>
     } @else if (results.isLoading()) {
-      <mat-option disabled>Recherche…</mat-option>
-    } @else if (searching() && options().length === 0) {
-      <mat-option disabled>Aucun bien trouvé.</mat-option>
+      <li class="muted">Recherche…</li>
+    } @else if (options().length === 0) {
+      <li class="muted">Aucun bien trouvé.</li>
+    } @else {
+      @for (item of options(); track item.asset.id) {
+        <li>
+          <button type="button" [disabled]="item.disabled" (click)="choose(item.asset)">
+            <span class="code">{{ item.asset.codeBien }}</span>
+            <span class="name">{{ item.asset.designation }}</span>
+            <span class="meta">{{ item.place }} · {{ item.note }}</span>
+          </button>
+        </li>
+      }
     }
-    @for (item of options(); track item.asset.id) {
-      <mat-option [value]="item.asset" [disabled]="item.disabled">
-        <span class="option">
-          <span class="code">{{ item.asset.codeBien }}</span>
-          <span class="name">{{ item.asset.designation }}</span>
-          <span class="meta">{{ item.place }} · {{ item.note }}</span>
-        </span>
-      </mat-option>
-    }
-  </mat-autocomplete>
-</mat-form-field>
+  </ul>
+}
 @if (full()) {
   <p class="hint">La limite de biens par transfert est atteinte.</p>
 }

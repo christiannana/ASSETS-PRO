@@ -6,8 +6,6 @@ import { AssetNature } from '../../modules/asset-families/enums/asset-nature.enu
 import { CostCenter } from '../../modules/cost-centers/entities/cost-center.entity';
 import { DepartmentCostCenter } from '../../modules/departments/entities/department-cost-center.entity';
 import { Department } from '../../modules/departments/entities/department.entity';
-import { Location } from '../../modules/locations/entities/location.entity';
-import { LocationType } from '../../modules/locations/enums/location-type.enum';
 import { Place } from '../../modules/places/entities/place.entity';
 import { PlaceType } from '../../modules/places/enums/place-type.enum';
 import { AssetStatus } from '../../modules/assets/enums/asset.enums';
@@ -71,50 +69,22 @@ export async function runDemoSeed(
     });
 
     for (const siteId of [dla, yde]) {
-      const batiment = await ensure(
-        manager,
-        Location,
-        { code: 'BAT01', siteId },
-        () => {
-          insertions += 1;
-          return {
-            code: 'BAT01',
-            nom: 'Bâtiment principal',
-            type: LocationType.BATIMENT,
-            siteId,
-          };
-        },
-      );
-      const etage = await ensure(
-        manager,
-        Location,
-        { code: 'ETG01', siteId },
-        () => {
-          insertions += 1;
-          return {
-            code: 'ETG01',
-            nom: 'Étage 1',
-            type: LocationType.ETAGE,
-            siteId,
-          };
-        },
-      );
       const accueil = await ensure(
         manager,
         Zone,
-        { code: 'ZN01', localisationId: batiment },
+        { code: 'ZN01', siteId },
         () => {
           insertions += 1;
-          return { code: 'ZN01', nom: 'Accueil', localisationId: batiment };
+          return { code: 'ZN01', nom: 'Accueil', siteId };
         },
       );
       const bureaux = await ensure(
         manager,
         Zone,
-        { code: 'ZN02', localisationId: etage },
+        { code: 'ZN02', siteId },
         () => {
           insertions += 1;
-          return { code: 'ZN02', nom: 'Bureaux', localisationId: etage };
+          return { code: 'ZN02', nom: 'Bureaux', siteId };
         },
       );
       await ensure(manager, Place, { code: 'SAL01', zoneId: accueil }, () => {
@@ -613,8 +583,7 @@ async function demoPlaceId(
     `SELECT e.id
      FROM emplacements e
      INNER JOIN zones z ON z.id = e.zone_id AND z.deleted_at IS NULL
-     INNER JOIN localisations l ON l.id = z.localisation_id AND l.deleted_at IS NULL
-     INNER JOIN sites s ON s.id = l.site_id AND s.deleted_at IS NULL
+     INNER JOIN sites s ON s.id = z.site_id AND s.deleted_at IS NULL
      WHERE s.code = $1 AND e.code = $2 AND e.deleted_at IS NULL
      LIMIT 1`,
     [siteCode, placeCode],

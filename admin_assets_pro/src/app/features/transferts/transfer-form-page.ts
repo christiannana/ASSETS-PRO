@@ -114,8 +114,7 @@ export class TransferFormPage {
         ? { kind: 'required', message: 'Le responsable de destination est requis.' }
         : null,
     );
-    disabled(path.localisationId, ({ valueOf }) => valueOf(path.siteId) === '');
-    disabled(path.zoneId, ({ valueOf }) => valueOf(path.localisationId) === '');
+    disabled(path.zoneId, ({ valueOf }) => valueOf(path.siteId) === '');
     disabled(path.emplacementId, ({ valueOf }) => valueOf(path.zoneId) === '');
     disabled(path.responsableId, ({ valueOf }) => !allowsResponsible(valueOf(path.type)));
   });
@@ -169,15 +168,10 @@ export class TransferFormPage {
   protected readonly responsibleRequired = computed(() => requiresResponsible(this.model().type));
 
   protected readonly sites = lookupOptions('sites', () => this.model().siteId);
-  protected readonly localisations = lookupOptions(
-    'localisations',
-    () => this.model().localisationId,
-    () => ({ siteId: this.model().siteId || undefined }),
-  );
   protected readonly zones = lookupOptions(
     'zones',
     () => this.model().zoneId,
-    () => ({ localisationId: this.model().localisationId || undefined }),
+    () => ({ siteId: this.model().siteId || undefined }),
   );
   protected readonly emplacements = lookupOptions(
     'emplacements',
@@ -219,18 +213,16 @@ export class TransferFormPage {
   protected readonly assetStatus = (value: string) => statusLabel(ASSET_STATUS, value);
 
   /** Derniers niveaux connus de la cascade : servent à savoir si l'utilisateur vient de les changer. */
-  private readonly lastLevel = { site: '', localisation: '', zone: '', type: '' };
+  private readonly lastLevel = { site: '', zone: '', type: '' };
 
   constructor() {
     this.lastLevel.site = this.model().siteId;
     this.lastLevel.type = this.model().type;
 
     const siteId = computed(() => this.model().siteId);
-    const localisationId = computed(() => this.model().localisationId);
     const zoneId = computed(() => this.model().zoneId);
     const type = computed(() => this.model().type);
-    effect(() => this.onLevelChanged('site', siteId(), 'localisationId'));
-    effect(() => this.onLevelChanged('localisation', localisationId(), 'zoneId'));
+    effect(() => this.onLevelChanged('site', siteId(), 'zoneId'));
     effect(() => this.onLevelChanged('zone', zoneId(), 'emplacementId'));
     effect(() => this.onTypeChanged(type()));
 
@@ -243,9 +235,9 @@ export class TransferFormPage {
   }
 
   private onLevelChanged(
-    level: 'site' | 'localisation' | 'zone',
+    level: 'site' | 'zone',
     value: string,
-    child: 'localisationId' | 'zoneId' | 'emplacementId',
+    child: 'zoneId' | 'emplacementId',
   ): void {
     untracked(() => {
       const previous = this.lastLevel[level];
@@ -272,7 +264,6 @@ export class TransferFormPage {
     const model = modelFromTransfer(transfer);
     // Les niveaux « connus » sont réglés avant la valeur : la cascade n'efface donc rien.
     this.lastLevel.site = model.siteId;
-    this.lastLevel.localisation = model.localisationId;
     this.lastLevel.zone = model.zoneId;
     this.lastLevel.type = model.type;
     this.original.set(transfer);

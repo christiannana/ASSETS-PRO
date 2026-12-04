@@ -7,11 +7,11 @@ import { blankToNull, numberOrNull } from '../referentials/shared/form-utils';
 export interface AssetFormModel {
   designation: string;
   description: string;
+  urlPhoto: string;
   categorieId: string;
   etat: AssetCondition;
   statut: AssetStatus;
   siteId: string;
-  localisationId: string;
   zoneId: string;
   emplacementId: string;
   serviceId: string;
@@ -39,11 +39,11 @@ export function emptyAssetModel(): AssetFormModel {
   return {
     designation: '',
     description: '',
+    urlPhoto: '',
     categorieId: '',
     etat: 'BON',
     statut: 'EN_STOCK',
     siteId: '',
-    localisationId: '',
     zoneId: '',
     emplacementId: '',
     serviceId: '',
@@ -78,7 +78,7 @@ function decimalText(value: string | null): string {
 }
 
 /**
- * Valeurs de départ d'une modification. Le site, la localisation et la zone ne sont pas dans
+ * Valeurs de départ d'une modification. Le site et la zone ne sont pas dans
  * le détail de l'API : ils sont rétablis ensuite à partir de `emplacementId`.
  * `numeroFacture` et `numeroBonCommande` n'y sont pas non plus : les champs démarrent vides.
  */
@@ -86,11 +86,11 @@ export function modelFromAsset(asset: Asset): AssetFormModel {
   return {
     designation: asset.designation,
     description: asset.description ?? '',
+    urlPhoto: asset.urlPhoto ?? '',
     categorieId: asset.categorieId,
     etat: asset.etat,
     statut: asset.statut,
     siteId: '',
-    localisationId: '',
     zoneId: '',
     emplacementId: asset.emplacementId,
     serviceId: asset.serviceId ?? '',
@@ -128,6 +128,7 @@ export function createPayload(model: AssetFormModel): Record<string, unknown> {
   };
   const text: [string, string][] = [
     ['description', model.description],
+    ['urlPhoto', model.urlPhoto],
     ['marque', model.marque],
     ['modele', model.modele],
     ['numeroSerie', model.numeroSerie],
@@ -192,8 +193,9 @@ export function updatePayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = { version: original.version };
 
-  const nullableText: ['description' | 'marque' | 'modele' | 'numeroSerie', string | null][] = [
+  const nullableText: ['description' | 'urlPhoto' | 'marque' | 'modele' | 'numeroSerie', string | null][] = [
     ['description', original.description],
+    ['urlPhoto', original.urlPhoto],
     ['marque', original.marque],
     ['modele', original.modele],
     ['numeroSerie', original.numeroSerie],

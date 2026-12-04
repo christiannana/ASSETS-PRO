@@ -18,7 +18,6 @@ function row(
     designation: `Bien ${ligne}`,
     categorie: 'INFO',
     site: 'SIEGE',
-    localisation: 'BAT-A',
     zone: 'ETAGE-1',
     emplacement: 'BUREAU-12',
     dateAcquisition: '2025-03-15',
@@ -42,6 +41,7 @@ function row(
     tauxAmortissement: null,
     coefficientDegressif: null,
     description: null,
+    urlPhoto: null,
     ...extra,
   };
 }
@@ -71,7 +71,7 @@ function references(extra: Partial<ImportReferences> = {}): ImportReferences {
     ]),
     places: new Map([
       [
-        placeKey('SIEGE', 'BAT-A', 'ETAGE-1', 'BUREAU-12'),
+        placeKey('SIEGE', 'ETAGE-1', 'BUREAU-12'),
         { id: 'place-1', siteCode: 'SIEGE' },
       ],
     ]),

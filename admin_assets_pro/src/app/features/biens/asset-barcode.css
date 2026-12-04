@@ -1,11 +1,11 @@
 :host {
   display: block;
-  padding: 16px 0;
+  padding: 8px 0;
 }
 
 .card {
   max-width: 560px;
-  padding: 16px 20px 20px;
+  padding: 10px 12px;
   border: 1px solid #e4eaf1;
   border-radius: 8px;
   background: #fff;
@@ -21,7 +21,7 @@ h2 {
 .value {
   margin: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
 }
 

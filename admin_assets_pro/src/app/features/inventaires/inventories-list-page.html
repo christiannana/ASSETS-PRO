@@ -1,0 +1,90 @@
+<header class="head">
+  <div>
+    <h1>Inventaires</h1>
+    <p>Constats enregistrés sur les biens, du plus récent au plus ancien.</p>
+  </div>
+</header>
+
+<details class="panel">
+  <summary>
+    <app-icon name="filter_list" />
+    <span>Filtres</span>
+    @if (activeFilters() > 0) {
+      <span class="badge">{{ activeFilters() }}</span>
+    }
+  </summary>
+  <div class="fields">
+    <label class="field field-wide">
+      Recherche
+      <input
+        type="search"
+        placeholder="Code ou désignation"
+        aria-label="Rechercher un bien"
+        [value]="searchText()"
+        (input)="onSearch($event)"
+      />
+    </label>
+    <app-filter-select [def]="siteFilter" [values]="filters()" (changed)="setFilter('siteId', $event)" />
+    @if (canPickUser()) {
+      <app-filter-select [def]="userFilter()" [values]="filters()" (changed)="setFilter('userId', $event)" />
+    }
+    <label class="field">
+      Du
+      <input type="date" aria-label="Date de début" [value]="iso(dateFrom())" (change)="setDate('from', $event)" />
+    </label>
+    <label class="field">
+      Au
+      <input type="date" aria-label="Date de fin" [value]="iso(dateTo())" (change)="setDate('to', $event)" />
+    </label>
+    @if (hasFilters()) {
+      <div class="field-action">
+        <button class="btn btn-quiet" type="button" (click)="clearFilters()">Effacer les filtres</button>
+      </div>
+    }
+  </div>
+</details>
+
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button class="btn" type="button" (click)="list.reload()">
+      <app-icon name="refresh" />
+      <span>Réessayer</span>
+    </button>
+  </div>
+} @else if (list.isLoading() && !page()) {
+  <div class="skeleton-block" role="status" aria-label="Chargement des inventaires">
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton short"></span>
+  </div>
+} @else if (rows().length === 0) {
+  <p class="empty">Aucun constat ne correspond à ces filtres.</p>
+} @else {
+  <section class="table-card" [class.is-loading]="list.isLoading()">
+    <app-inventory-table [rows]="rows()" />
+    <footer class="pager">
+      <p class="pager-range">{{ rangeLabel() }}</p>
+      <div class="pager-tools">
+        <label class="pager-size">
+          <span>Par page</span>
+          <select aria-label="Nombre de constats par page" [value]="pageSize()" (change)="setPageSize($event)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <nav class="pager-nav" aria-label="Pagination">
+          <button class="icon-btn" type="button" aria-label="Page précédente" [disabled]="pageIndex() === 0" (click)="previousPage()">
+            <app-icon name="chevron_left" />
+          </button>
+          <span class="pager-page">{{ pageIndex() + 1 }}<span> / {{ pageCount() }}</span></span>
+          <button class="icon-btn" type="button" aria-label="Page suivante" [disabled]="pageIndex() + 1 >= pageCount()" (click)="nextPage()">
+            <app-icon name="chevron_right" />
+          </button>
+        </nav>
+      </div>
+    </footer>
+  </section>
+}

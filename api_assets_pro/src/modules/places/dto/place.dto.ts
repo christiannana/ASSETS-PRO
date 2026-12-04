@@ -19,10 +19,6 @@ export class PlacesQueryDto extends PaginationQueryDto {
 
   @IsOptional()
   @IsUUID()
-  localisationId?: string;
-
-  @IsOptional()
-  @IsUUID()
   siteId?: string;
 
   @IsOptional()

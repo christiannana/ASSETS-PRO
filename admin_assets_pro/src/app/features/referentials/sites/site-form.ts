@@ -8,7 +8,7 @@ import { ArbreSite, Site } from '../../../core/api/models/referentials';
 import { toApiError } from '../../../core/api/api-error';
 import { DrawerForm } from '../../../core/ui/drawer-form';
 import { TextField, ToggleField } from '../../../core/ui/form-fields';
-import { LOCATION_TYPE, PLACE_TYPE } from '../../../core/ui/labels';
+import { PLACE_TYPE } from '../../../core/ui/labels';
 import {
   SITE_CODE,
   blankToNull,
@@ -49,7 +49,6 @@ export class SiteForm {
     optionalNumber(path.longitude, { label: 'La longitude', min: -180, max: 180 });
   });
 
-  protected readonly locationType = LOCATION_TYPE;
   protected readonly placeType = PLACE_TYPE;
 
   protected readonly tree = resource({

@@ -106,6 +106,8 @@ describe('ReferentialListPage — actions d’administration', () => {
   it('exécute une action de ligne sur l’identifiant fourni par la configuration', async () => {
     const fixture = await render(['people:read', 'people:update'], [person('a', { active: false })]);
     const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('[aria-label="Actions pour a"]') as HTMLElement).click();
+    fixture.detectChanges();
     (root.querySelector('[aria-label="Activer"]') as HTMLElement).click();
 
     const request = http.expectOne('/api/v1/people/a/activer');
@@ -118,8 +120,13 @@ describe('ReferentialListPage — actions d’administration', () => {
 
   it('ne propose une action que sur les lignes concernées', async () => {
     const fixture = await render(['people:read', 'people:update'], [person('a'), person('b', { active: false })]);
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('[aria-label="Activer"]');
-    expect(buttons.length).toBe(1);
+    const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('[aria-label="Actions pour a"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('[aria-label="Activer"]')).toBeNull();
+    (root.querySelector('[aria-label="Actions pour b"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('[aria-label="Activer"]').length).toBe(1);
   });
 
   it('ne propose pas les actions sans la permission', async () => {
@@ -129,8 +136,13 @@ describe('ReferentialListPage — actions d’administration', () => {
 
   it('refuse d’avance de supprimer son propre compte', async () => {
     const fixture = await render(['people:read', 'people:delete'], [person('me'), person('a')]);
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('[aria-label="Supprimer"]');
-    expect(buttons.length).toBe(1);
+    const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('[aria-label="Actions pour me"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('[aria-label="Supprimer"]')).toBeNull();
+    (root.querySelector('[aria-label="Actions pour a"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('[aria-label="Supprimer"]').length).toBe(1);
   });
 
   it('propose seulement « Restaurer » sur une ligne supprimée, et appelle restore', async () => {
@@ -139,6 +151,8 @@ describe('ReferentialListPage — actions d’administration', () => {
       [person('a', { deleted: true })],
     );
     const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('[aria-label="Actions pour a"]') as HTMLElement).click();
+    fixture.detectChanges();
     expect(root.querySelector('[aria-label="Modifier"]')).toBeNull();
     expect(root.querySelector('[aria-label="Supprimer"]')).toBeNull();
     (root.querySelector('[aria-label="Restaurer"]') as HTMLElement).click();
@@ -152,6 +166,9 @@ describe('ReferentialListPage — actions d’administration', () => {
 
   it('ne propose pas « Restaurer » sans la permission restore', async () => {
     const fixture = await render(['people:read', 'people:update'], [person('a', { deleted: true })]);
-    expect((fixture.nativeElement as HTMLElement).querySelector('[aria-label="Restaurer"]')).toBeNull();
+    const root = fixture.nativeElement as HTMLElement;
+    (root.querySelector('[aria-label="Actions pour a"]') as HTMLElement)?.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[aria-label="Restaurer"]')).toBeNull();
   });
 });

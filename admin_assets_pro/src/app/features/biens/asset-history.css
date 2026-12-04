@@ -1,6 +1,6 @@
 :host {
   display: block;
-  padding: 16px 0;
+  padding: 8px 0;
 }
 
 .table-wrap {
@@ -19,22 +19,23 @@
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 th,
 td {
-  padding: 8px 14px;
+  padding: 5px 8px;
   border-bottom: 1px solid #eef2f6;
   text-align: left;
   vertical-align: top;
 }
 
 th {
-  color: #5c6b7a;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  background: #3d4d5c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 

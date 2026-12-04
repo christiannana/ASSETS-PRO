@@ -37,18 +37,13 @@ describe('Biens (e2e)', () => {
       .set(...auth)
       .send({ code: `S${suffix}`, nom: 'Phase 4' })
       .expect(201);
-    const location = await http
-      .post(`${API}/localisations`)
-      .set(...auth)
-      .send({ code: `L${suffix}`, nom: 'Lieu', siteId: site.body.id })
-      .expect(201);
     const zone = await http
       .post(`${API}/zones`)
       .set(...auth)
       .send({
         code: `Z${suffix}`,
         nom: 'Zone',
-        localisationId: location.body.id,
+        siteId: site.body.id,
       })
       .expect(201);
     const place = await http

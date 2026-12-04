@@ -6,8 +6,7 @@ import { SiteScope } from '../auth/authorization/site-scope.service';
 export const ASSET_PLACE_JOINS = `
   INNER JOIN emplacements e ON e.id = b.emplacement_id
   INNER JOIN zones z ON z.id = e.zone_id
-  INNER JOIN localisations l ON l.id = z.localisation_id
-  INNER JOIN sites s ON s.id = l.site_id`;
+  INNER JOIN sites s ON s.id = z.site_id`;
 
 /** Restricts to the sites of the user; an administrator is not restricted. */
 export function siteScopeSql(scope: SiteScope, params: unknown[]): string {

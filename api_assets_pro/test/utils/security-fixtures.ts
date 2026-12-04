@@ -88,15 +88,11 @@ export async function resetSecurityData(dataSource: DataSource): Promise<void> {
     // assets with RESTRICT keys.
     for (const table of [
       'import_jobs',
+      'inventaires',
       'amortissements_biens',
       'transferts_documents',
       'transferts_biens_lignes',
       'transferts_biens',
-      'campagnes_inventaire_lignes',
-      'campagnes_agents',
-      'campagnes_documents',
-      'campagnes_perimetres',
-      'campagnes_inventaire',
     ]) {
       await manager.query(`DELETE FROM ${table}`);
     }
@@ -133,16 +129,12 @@ export async function resetSecurityData(dataSource: DataSource): Promise<void> {
       `DELETE FROM zones z
        WHERE NOT EXISTS (SELECT 1 FROM emplacements e WHERE e.zone_id = z.id)`,
     );
-    await manager.query(
-      `DELETE FROM localisations l
-       WHERE NOT EXISTS (SELECT 1 FROM zones z WHERE z.localisation_id = l.id)`,
-    );
-    // A document keeps its uploader (RESTRICT): drop those no asset, transfer or campaign uses.
+    // A document keeps its uploader (RESTRICT): drop those no asset or transfer uses.
     await manager.query(
       `DELETE FROM documents d
        WHERE NOT EXISTS (SELECT 1 FROM biens_documents l WHERE l.document_id = d.id)
          AND NOT EXISTS (SELECT 1 FROM transferts_documents l WHERE l.document_id = d.id)
-         AND NOT EXISTS (SELECT 1 FROM campagnes_documents l WHERE l.document_id = d.id)`,
+         AND NOT EXISTS (SELECT 1 FROM inventaires i WHERE i.photo_document_id = d.id)`,
     );
     await manager.query(
       'UPDATE services SET parent_id = NULL, responsable_id = NULL',
@@ -180,7 +172,7 @@ export async function resetSecurityData(dataSource: DataSource): Promise<void> {
     await manager.query(
       `DELETE FROM sites s
        WHERE NOT EXISTS (
-         SELECT 1 FROM localisations l WHERE l.site_id = s.id
+         SELECT 1 FROM zones z WHERE z.site_id = s.id
        )`,
     );
     await manager.query('DELETE FROM roles');

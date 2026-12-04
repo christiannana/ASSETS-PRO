@@ -42,8 +42,7 @@ export class BiensTemplateService {
     workbook.creator = 'Asset Pro';
     workbook.created = new Date();
     this.addBiensSheet(workbook);
-    this.addListsSheet(workbook, blocks);
-    this.addInstructionsSheet(workbook);
+    this.addInstructionsSheet(workbook, blocks);
     return Buffer.from(await workbook.xlsx.writeBuffer());
   }
 
@@ -92,33 +91,7 @@ export class BiensTemplateService {
     }
   }
 
-  private addListsSheet(
-    workbook: ExcelJS.Workbook,
-    blocks: readonly ListBlock[],
-  ): void {
-    const sheet = workbook.addWorksheet('Listes');
-    let column = 1;
-    for (const block of blocks) {
-      const title = sheet.getCell(1, column);
-      title.value = block.title;
-      title.font = { bold: true };
-      block.headers.forEach((name, offset) => {
-        const cell = sheet.getCell(2, column + offset);
-        cell.value = name;
-        cell.font = { bold: true };
-        cell.fill = HEADER_FILL;
-        sheet.getColumn(column + offset).width = Math.max(14, name.length + 4);
-      });
-      block.rows.forEach((values, rowOffset) => {
-        values.forEach((value, offset) => {
-          sheet.getCell(3 + rowOffset, column + offset).value = value;
-        });
-      });
-      column += block.headers.length + 1;
-    }
-  }
-
-  private addInstructionsSheet(workbook: ExcelJS.Workbook): void {
+  private addInstructionsSheet(workbook: ExcelJS.Workbook, blocks: readonly ListBlock[]): void {
     const sheet = workbook.addWorksheet('Instructions');
     sheet.columns = [
       { width: 28 },
@@ -128,8 +101,8 @@ export class BiensTemplateService {
     ];
     const intro = [
       'Import en masse de biens (Asset Pro)',
-      `Remplissez la feuille « ${BIENS_SHEET} » : une ligne par bien, en conservant la ligne d’en-tête. Au plus ${MAX_IMPORT_ROWS.toLocaleString('fr-FR')} lignes par fichier.`,
-      'Les références (catégorie, site, localisation, zone, emplacement, service, centre de coûts, fournisseur) se saisissent par leur CODE, tel que listé dans la feuille « Listes ».',
+      `Remplissez la feuille « ${BIENS_SHEET} » : une ligne par bien, en conservant la ligne d’en-tête. Au plus ${MAX_IMPORT_ROWS.toLocaleString('fr-FR')} lignes, 2 feuilles et 5 Mo.`,
+      'Les références (catégorie, site, zone, emplacement, service, centre de coûts, fournisseur) se saisissent par leur CODE, tel que listé plus bas sur cette feuille.',
       'Le code du bien est généré automatiquement : il ne se saisit pas.',
       'Lancez d’abord une SIMULATION : aucune donnée n’est créée et le rapport signale chaque erreur (ligne, colonne, message). Puis lancez l’EXÉCUTION.',
       'Sans l’option « partiel », une seule ligne en erreur annule tout l’import. Avec « partiel », les lignes valides sont importées et les autres rapportées.',
@@ -160,6 +133,19 @@ export class BiensTemplateService {
         column.example,
       ]);
     }
+    sheet.addRow([]);
+    const listsTitle = sheet.addRow(['Références utilisables']);
+    listsTitle.font = { bold: true, size: 14 };
+    for (const block of blocks) {
+      sheet.addRow([]);
+      const title = sheet.addRow([block.title]);
+      title.font = { bold: true };
+      const heads = sheet.addRow(block.headers);
+      heads.font = { bold: true };
+      for (const values of block.rows) {
+        sheet.addRow(values);
+      }
+    }
   }
 
   private async loadLists(actor: AuthenticatedUser): Promise<ListBlock[]> {
@@ -185,14 +171,13 @@ export class BiensTemplateService {
           siteParams,
         ),
         manager.query<Record<string, string>[]>(
-          `SELECT s.code AS site, l.code AS localisation, z.code AS zone,
+          `SELECT s.code AS site, z.code AS zone,
                   e.code AS emplacement, e.nom
            FROM emplacements e
            INNER JOIN zones z ON z.id = e.zone_id AND z.deleted_at IS NULL
-           INNER JOIN localisations l ON l.id = z.localisation_id AND l.deleted_at IS NULL
-           INNER JOIN sites s ON s.id = l.site_id AND s.deleted_at IS NULL
+           INNER JOIN sites s ON s.id = z.site_id AND s.deleted_at IS NULL
            WHERE e.deleted_at IS NULL ${siteFilter}
-           ORDER BY s.code, l.code, z.code, e.code`,
+           ORDER BY s.code, z.code, e.code`,
           siteParams,
         ),
         manager.query<Record<string, string>[]>(
@@ -222,14 +207,8 @@ export class BiensTemplateService {
       },
       {
         title: 'Emplacements',
-        headers: ['site', 'localisation', 'zone', 'emplacement', 'nom'],
-        rows: pick(places, [
-          'site',
-          'localisation',
-          'zone',
-          'emplacement',
-          'nom',
-        ]),
+        headers: ['site', 'zone', 'emplacement', 'nom'],
+        rows: pick(places, ['site', 'zone', 'emplacement', 'nom']),
       },
       {
         title: 'Fournisseurs',

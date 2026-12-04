@@ -109,7 +109,10 @@ export class AuthService {
     dto: LoginDto,
     metadata: RequestMetadata,
   ): Promise<AuthTokensResponse> {
-    const user = await this.findByEmailWithHash(dto.email);
+    const identifiant = (dto.identifiant ?? dto.email ?? '').trim();
+    const user = identifiant
+      ? await this.findForLogin(identifiant)
+      : null;
     const now = new Date();
     if (!user || isLocked(user, now)) {
       await this.hasher.verifyAgainstDummy(dto.motDePasse);

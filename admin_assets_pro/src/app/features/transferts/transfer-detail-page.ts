@@ -131,7 +131,7 @@ export class TransferDetailPage {
 
   protected path(place: AssetPlace | null): string {
     return place
-      ? [place.site, place.localisation, place.zone, place.emplacement]
+      ? [place.site, place.zone, place.emplacement]
           .map((level) => level.nom)
           .join(' › ')
       : '';

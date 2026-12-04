@@ -12,12 +12,7 @@ import { Department } from '../modules/departments/entities/department.entity';
 import { AssetDepreciation } from '../modules/depreciation/entities/asset-depreciation.entity';
 import { Document } from '../modules/documents/entities/document.entity';
 import { ImportJob } from '../modules/import-export/entities/import-job.entity';
-import { CampaignAgent } from '../modules/inventory-campaigns/entities/campaign-agent.entity';
-import { CampaignDocument } from '../modules/inventory-campaigns/entities/campaign-document.entity';
-import { CampaignScope } from '../modules/inventory-campaigns/entities/campaign-scope.entity';
-import { InventoryCampaign } from '../modules/inventory-campaigns/entities/inventory-campaign.entity';
-import { InventoryLine } from '../modules/inventory-campaigns/entities/inventory-line.entity';
-import { Location } from '../modules/locations/entities/location.entity';
+import { Inventory } from '../modules/inventories/entities/inventory.entity';
 import { Place } from '../modules/places/entities/place.entity';
 import { Permission } from '../modules/roles/entities/permission.entity';
 import { RolePermission } from '../modules/roles/entities/role-permission.entity';
@@ -43,7 +38,6 @@ export const ENTITIES = [
   PasswordResetToken,
   // Places
   Site,
-  Location,
   Zone,
   Place,
   // Organisation
@@ -59,15 +53,10 @@ export const ENTITIES = [
   // Transfers
   Transfer,
   TransferLine,
-  // Inventory
-  InventoryCampaign,
-  CampaignScope,
-  CampaignAgent,
-  InventoryLine,
+  Inventory,
   // Join tables
   AssetDocument,
   TransferDocument,
-  CampaignDocument,
   UserRole,
   RolePermission,
   UserSite,

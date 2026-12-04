@@ -22,7 +22,6 @@ export interface ParsedAssetRow {
   designation: string;
   categorie: string;
   site: string;
-  localisation: string;
   zone: string;
   emplacement: string;
   dateAcquisition: string;
@@ -46,6 +45,7 @@ export interface ParsedAssetRow {
   tauxAmortissement: string | null;
   coefficientDegressif: string | null;
   description: string | null;
+  urlPhoto: string | null;
 }
 
 export type CellsByColumn = Readonly<Record<string, RawCell | undefined>>;
@@ -267,7 +267,6 @@ export function parseBiensRow(
   const designation = reader.text('designation');
   const categorie = reader.text('categorie');
   const site = reader.text('site');
-  const localisation = reader.text('localisation');
   const zone = reader.text('zone');
   const emplacement = reader.text('emplacement');
   const dateAcquisition = reader.date('date_acquisition');
@@ -333,6 +332,10 @@ export function parseBiensRow(
     );
   }
   const description = reader.text('description');
+  const urlPhoto = reader.text('url_photo');
+  if (urlPhoto && !/^https?:\/\/\S+$/i.test(urlPhoto)) {
+    reader.fail('url_photo', 'L’URL de la photo doit commencer par http:// ou https://.');
+  }
 
   if (dateAcquisition) {
     if (dateAcquisition > today) {
@@ -370,7 +373,6 @@ export function parseBiensRow(
     designation === null ||
     categorie === null ||
     site === null ||
-    localisation === null ||
     zone === null ||
     emplacement === null ||
     dateAcquisition === null ||
@@ -386,7 +388,6 @@ export function parseBiensRow(
       designation,
       categorie,
       site,
-      localisation,
       zone,
       emplacement,
       dateAcquisition,
@@ -410,6 +411,7 @@ export function parseBiensRow(
       tauxAmortissement: taux ? taux.toFixed(4) : null,
       coefficientDegressif: coefficient ? coefficient.toFixed(2) : null,
       description,
+      urlPhoto,
     },
     errors: [],
   };

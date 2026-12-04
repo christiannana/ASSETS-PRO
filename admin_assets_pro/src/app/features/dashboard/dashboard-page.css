@@ -1,6 +1,10 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   max-width: 1200px;
+  overflow: auto;
 }
 
 .page-header {

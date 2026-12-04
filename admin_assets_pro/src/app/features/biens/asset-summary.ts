@@ -30,6 +30,13 @@ const money = new MoneyPipe();
   selector: 'app-asset-summary',
   imports: [StatusTag],
   template: `
+    @if (asset().urlPhoto && !photoBroken()) {
+      <figure class="photo">
+        <img [src]="asset().urlPhoto" [alt]="'Photo de ' + asset().designation" (error)="photoBroken.set(true)" />
+      </figure>
+    } @else if (asset().urlPhoto && photoBroken()) {
+      <p class="photo-missing">La photo n’a pas pu être affichée.</p>
+    }
     @for (section of sections(); track section.title) {
       <section class="card" [attr.aria-label]="section.title">
         <h2>{{ section.title }}</h2>
@@ -60,11 +67,13 @@ export class AssetSummary {
   private readonly session = inject(SessionStore);
   private readonly place = signal<string | null>(null);
   private readonly placeFailed = signal(false);
+  protected readonly photoBroken = signal(false);
 
   constructor() {
     effect(() => {
       const asset = this.asset();
       untracked(() => {
+        this.photoBroken.set(false);
         void this.lookups.ensure('services', [asset.serviceId]);
         void this.lookups.ensure('centres-couts', [asset.centreCoutId]);
         void this.lookups.ensure('fournisseurs', [asset.fournisseurId]);

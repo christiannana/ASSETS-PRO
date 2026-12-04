@@ -14,7 +14,6 @@ export interface TransferFormModel {
   type: string;
   motif: string;
   siteId: string;
-  localisationId: string;
   zoneId: string;
   emplacementId: string;
   serviceId: string;
@@ -40,7 +39,6 @@ export function emptyTransferModel(): TransferFormModel {
     type: 'TRANSFERT',
     motif: '',
     siteId: '',
-    localisationId: '',
     zoneId: '',
     emplacementId: '',
     serviceId: '',
@@ -88,14 +86,13 @@ export function linesFromTransfer(transfer: Transfer): FormLine[] {
   }));
 }
 
-/** Les niveaux du lieu (site, localisation, zone) sont fournis par la fiche, qui renvoie la position complète. */
+/** Les niveaux du lieu (site, zone) sont fournis par la fiche, qui renvoie la position complète. */
 export function modelFromTransfer(transfer: Transfer): TransferFormModel {
   const place = transfer.emplacementDestination;
   return {
     type: transfer.type,
     motif: transfer.motif ?? '',
     siteId: place?.site.id ?? '',
-    localisationId: place?.localisation.id ?? '',
     zoneId: place?.zone.id ?? '',
     emplacementId: place?.emplacement.id ?? '',
     serviceId: transfer.serviceDestination?.id ?? '',

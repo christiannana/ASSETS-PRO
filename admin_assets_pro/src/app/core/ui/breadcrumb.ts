@@ -15,7 +15,11 @@ export function buildCrumbs(root: ActivatedRouteSnapshot): Crumb[] {
   const crumbs: Crumb[] = [];
   let url = '';
   let node: ActivatedRouteSnapshot | null = root;
+  let hidden = false;
   while (node) {
+    if (node.data['breadcrumbHidden'] === true) {
+      hidden = true;
+    }
     const segment = node.url.map((part) => part.path).join('/');
     if (segment) {
       url += `/${segment}`;
@@ -27,6 +31,9 @@ export function buildCrumbs(root: ActivatedRouteSnapshot): Crumb[] {
       crumbs.push({ label, url: url || '/', link: node.data['breadcrumbLink'] !== false });
     }
     node = node.firstChild;
+  }
+  if (hidden) {
+    return [];
   }
   // L'accueil seul n'a pas besoin de fil d'Ariane.
   if (crumbs.length === 1 && crumbs[0].url === '/') {

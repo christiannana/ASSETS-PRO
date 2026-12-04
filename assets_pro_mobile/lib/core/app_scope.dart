@@ -1,19 +1,17 @@
 import 'package:flutter/widgets.dart';
 
-import '../features/inventory/data/inventory_store.dart';
+import 'api/api_client.dart';
 
 class AppScope extends InheritedWidget {
   const AppScope({
-    required this.store,
+    required this.api,
     required this.scanBarcode,
-    required this.takePhoto,
     required super.child,
     super.key,
   });
 
-  final InventoryStore store;
+  final ApiClient api;
   final Future<String?> Function(BuildContext context) scanBarcode;
-  final Future<String?> Function() takePhoto;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -23,8 +21,6 @@ class AppScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppScope oldWidget) {
-    return store != oldWidget.store ||
-        scanBarcode != oldWidget.scanBarcode ||
-        takePhoto != oldWidget.takePhoto;
+    return api != oldWidget.api || scanBarcode != oldWidget.scanBarcode;
   }
 }

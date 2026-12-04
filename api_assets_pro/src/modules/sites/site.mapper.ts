@@ -58,20 +58,11 @@ export interface TreeZone {
   emplacements: TreePlace[];
 }
 
-export interface TreeLocation {
-  id: string;
-  code: string;
-  nom: string;
-  type: string;
-  nombreEnfants: number;
-  zones: TreeZone[];
-}
-
 export interface SiteTree {
   id: string;
   code: string;
   nom: string;
   type: null;
   nombreEnfants: number;
-  localisations: TreeLocation[];
+  zones: TreeZone[];
 }

@@ -1226,16 +1226,12 @@ describe('Amortissements — calcul, plan, liste, verrouillage (e2e)', () => {
   }
 
   async function createPlace(site: string, tag: string): Promise<string> {
-    const location = await http(adminToken)
-      .post(`${API}/localisations`)
-      .send({ code: `L${tag}${suffix}`, nom: `Lieu ${tag}`, siteId: site })
-      .expect(201);
     const zone = await http(adminToken)
       .post(`${API}/zones`)
       .send({
         code: `Z${tag}${suffix}`,
         nom: `Zone ${tag}`,
-        localisationId: location.body.id,
+        siteId: site,
       })
       .expect(201);
     const place = await http(adminToken)

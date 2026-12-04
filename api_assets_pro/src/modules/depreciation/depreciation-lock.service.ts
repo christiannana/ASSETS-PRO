@@ -57,8 +57,7 @@ export class DepreciationLockService {
          LEFT JOIN biens_immos b ON b.id = a.bien_id
          LEFT JOIN emplacements e ON e.id = b.emplacement_id
          LEFT JOIN zones z ON z.id = e.zone_id
-         LEFT JOIN localisations l ON l.id = z.localisation_id
-         LEFT JOIN sites s ON s.id = l.site_id
+         LEFT JOIN sites s ON s.id = z.site_id
          WHERE a.exercice = $1 AND a.deleted_at IS NULL`,
         [exercice, scope.tous ? [] : [...scope.siteIds]],
       );

@@ -37,7 +37,7 @@ describe('AuthorizationService', () => {
     const { dataSource } = buildDataSource({
       roles: [
         ['AGENT_INVENTAIRE', 'biens:read'],
-        ['AGENT_INVENTAIRE', 'campagnes-inventaire:scanner'],
+        ['AGENT_INVENTAIRE', 'inventaires:create'],
         ['AUDITEUR', 'biens:read'],
         ['AUDITEUR', 'audit:read'],
       ],
@@ -47,7 +47,7 @@ describe('AuthorizationService', () => {
     expect([...(context?.permissions ?? [])].sort()).toEqual([
       'audit:read',
       'biens:read',
-      'campagnes-inventaire:scanner',
+      'inventaires:create',
     ]);
     expect(context?.roles.map((role) => role.code)).toEqual([
       'AGENT_INVENTAIRE',

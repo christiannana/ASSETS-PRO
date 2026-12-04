@@ -1,14 +1,6 @@
-export type ParentMove =
-  'localisation' | 'zone' | 'emplacement' | 'categorie' | 'service';
+export type ParentMove = 'zone' | 'emplacement' | 'categorie' | 'service';
 
 const ASSET_SQL: Record<ParentMove, string> = {
-  localisation: `
-    SELECT count(*)::int AS nombre
-    FROM biens_immos b
-    INNER JOIN emplacements e ON e.id = b.emplacement_id
-    INNER JOIN zones z ON z.id = e.zone_id
-    WHERE z.localisation_id = $1 AND b.deleted_at IS NULL
-  `,
   zone: `
     SELECT count(*)::int AS nombre
     FROM biens_immos b

@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import {
   API,
@@ -512,44 +511,6 @@ describe('Transferts — circuit, exécution atomique, périmètre et pièces (e
     expect((await getAsset(second.id)).emplacementId).toBe(graph.placeIds[1]);
   });
 
-  it('signale sans bloquer un bien dans le périmètre d’une campagne en cours', async () => {
-    const asset = await createAsset();
-    const transfer = await createTransfer(requester.token, simpleMove([asset]));
-    const ready = await validate(transfer);
-    const code = `CAMP-${randomBytes(3).toString('hex').toUpperCase()}`;
-    const [campaign] = await harness.dataSource.query<{ id: string }[]>(
-      `INSERT INTO campagnes_inventaire (code, libelle, date_debut, date_fin, statut, responsable_id)
-       VALUES ($1, 'Campagne de test', current_date, current_date + 7, 'EN_COURS', $2)
-       RETURNING id`,
-      [code, manager.id],
-    );
-    await harness.dataSource.query(
-      `INSERT INTO campagnes_perimetres (campagne_id, site_id) VALUES ($1, $2)`,
-      [campaign?.id, graph.siteId],
-    );
-    const warn = jest.spyOn(Logger.prototype, 'warn');
-    try {
-      await action(manager.token, transfer.id, 'executer', ready.version, 201);
-      expect(warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          campagne: code,
-          transfert: transfer.reference,
-          bienId: asset.id,
-        }),
-      );
-    } finally {
-      warn.mockRestore();
-      await harness.dataSource.query(
-        `DELETE FROM campagnes_perimetres WHERE campagne_id = $1`,
-        [campaign?.id],
-      );
-      await harness.dataSource.query(
-        `DELETE FROM campagnes_inventaire WHERE id = $1`,
-        [campaign?.id],
-      );
-    }
-  });
-
   it('cloisonne par périmètre et par rôle', async () => {
     const asset = await createAsset();
     const transfer = await createTransfer(requester.token, simpleMove([asset]));
@@ -879,20 +840,12 @@ describe('Transferts — circuit, exécution atomique, périmètre et pièces (e
       .post(`${API}/sites`)
       .send({ code: `S${suffix}`.slice(0, 15), nom: 'Phase 5' })
       .expect(201);
-    const location = await http(adminToken)
-      .post(`${API}/localisations`)
-      .send({
-        code: `L${suffix}`.slice(0, 15),
-        nom: 'Lieu',
-        siteId: site.body.id,
-      })
-      .expect(201);
     const zone = await http(adminToken)
       .post(`${API}/zones`)
       .send({
         code: `Z${suffix}`.slice(0, 15),
         nom: 'Zone',
-        localisationId: location.body.id,
+        siteId: site.body.id,
       })
       .expect(201);
     const makePlace = async (code: string, nom: string, type?: string) => {

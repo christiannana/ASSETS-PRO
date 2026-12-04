@@ -36,7 +36,6 @@ const asset = (id: string): AssetListItem => ({
   famille: { id: 'f1', libelle: 'Matériel', nature: 'MATERIEL_INFORMATIQUE' },
   emplacement: {
     site: ref('s1'),
-    localisation: ref('l1'),
     zone: ref('z1'),
     emplacement: ref('e1'),
   },
@@ -46,6 +45,7 @@ const asset = (id: string): AssetListItem => ({
   valeurAcquisition: 1000,
   devise: 'XAF',
   codeBarreActif: null,
+  createur: null,
 });
 
 describe('TransferFormPage', () => {
@@ -111,7 +111,6 @@ describe('TransferFormPage', () => {
       ...current,
       motif: 'Déménagement',
       siteId: 's1',
-      localisationId: 'l1',
       zoneId: 'z1',
       emplacementId: 'e9',
     }));

@@ -16,7 +16,7 @@ import {
 } from 'class-validator';
 import { DepreciationMethod } from '../../../common/enums/depreciation-method.enum';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto';
-import { ToBoolean } from '../../../common/validation/transformers';
+import { ToBoolean, TrimToNull } from '../../../common/validation/transformers';
 import { AssetNature } from '../../asset-families/enums/asset-nature.enum';
 import { AuditAction } from '../../audit/enums/audit-action.enum';
 import { BarcodeType } from '../../barcodes/enums/barcode-type.enum';
@@ -52,10 +52,6 @@ export class AssetsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   siteId?: string;
-
-  @IsOptional()
-  @IsUUID()
-  localisationId?: string;
 
   @IsOptional()
   @IsUUID()
@@ -101,6 +97,10 @@ export class AssetsQueryDto extends PaginationQueryDto {
   @IsNumber()
   @Min(0)
   valeurMax?: number;
+
+  @IsOptional()
+  @IsUUID()
+  createdBy?: string;
 
   @IsOptional()
   @ToBoolean()
@@ -162,6 +162,15 @@ export class CreateAssetDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/^https?:\/\/\S+$/i, {
+    message: 'L’URL de la photo doit commencer par http:// ou https://.',
+  })
+  urlPhoto?: string | null;
 
   @IsOptional()
   @IsString()
@@ -237,6 +246,15 @@ export class UpdateAssetDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/^https?:\/\/\S+$/i, {
+    message: 'L’URL de la photo doit commencer par http:// ou https://.',
+  })
+  urlPhoto?: string | null;
 
   @IsOptional()
   @IsEnum(AssetCondition)
@@ -400,6 +418,14 @@ export class GenerateBarcodeBatchDto {
   @IsOptional()
   @IsEnum(BarcodeType)
   type?: BarcodeType;
+
+  /** Nombre maximum de biens sans code à traiter. Absent : le lot complet, plafonné à 1 000. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  limite?: number;
 }
 
 export class IssueBarcodeDto {

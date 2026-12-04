@@ -1,5 +1,4 @@
 import { Component, computed, input, output } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
 import { ApiError } from '../api/api-error';
 import { errorLines } from './api-messages';
 import { Icon } from './icon';
@@ -10,12 +9,12 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'app-drawer-form',
-  imports: [MatButton, MatIconButton, Icon],
+  imports: [Icon],
   template: `
     <form class="frame" novalidate (submit)="onSubmit($event)">
       <header>
         <h2>{{ title() }}</h2>
-        <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel.emit()">
+        <button class="icon" type="button" aria-label="Fermer" (click)="cancel.emit()">
           <app-icon name="close" />
         </button>
       </header>
@@ -30,11 +29,11 @@ import { Icon } from './icon';
         <ng-content />
       </div>
       <footer>
-        <button mat-stroked-button type="button" [disabled]="saving()" (click)="cancel.emit()">
+        <button class="btn btn-danger" type="button" [disabled]="saving()" (click)="cancel.emit()">
           {{ readonly() ? 'Fermer' : 'Annuler' }}
         </button>
         @if (!readonly()) {
-          <button mat-flat-button type="submit" [disabled]="!valid() || saving()">
+          <button class="btn btn-primary" type="submit" [disabled]="!valid() || saving()">
             {{ saving() ? 'Enregistrement…' : saveLabel() }}
           </button>
         }
@@ -92,6 +91,43 @@ import { Icon } from './icon';
       padding: 12px 20px;
       border-top: 1px solid #e4eaf1;
       background: #fff;
+    }
+    .icon,
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .icon {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      color: #1b2430;
+    }
+    .btn {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      font-size: 13px;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .btn-primary {
+      border-color: #0f6cbd;
+      background: #0f6cbd;
+      color: #fff;
+    }
+    .btn-danger {
+      border-color: #c4314b;
+      background: #c4314b;
+      color: #fff;
     }
   `,
 })

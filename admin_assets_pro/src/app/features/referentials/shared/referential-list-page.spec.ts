@@ -114,6 +114,8 @@ describe('ReferentialListPage', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Nouveau');
+    root.querySelector<HTMLButtonElement>('[aria-label="Actions pour 1"]')?.click();
+    fixture.detectChanges();
     expect(root.querySelector('[aria-label="Modifier"]')).not.toBeNull();
     expect(root.querySelector('[aria-label="Supprimer"]')).not.toBeNull();
   });

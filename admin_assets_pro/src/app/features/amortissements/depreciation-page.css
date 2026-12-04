@@ -110,23 +110,30 @@ table[mat-table] {
 
 .mat-mdc-row,
 .mat-mdc-header-row {
-  height: 48px;
+  height: 32px;
 }
 
 th.mat-mdc-header-cell {
-  color: #5c6b7a;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  background: #3d4d5c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 td.mat-mdc-cell {
-  font-size: 14px;
+  color: #000;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mat-mdc-row:nth-child(even) {
+  background: #f1f4f8;
 }
 
 .mat-mdc-row:hover {
-  background: #f4f7fb;
+  background: #e3eaf2;
 }
 
 .end {
@@ -195,16 +202,17 @@ mat-paginator {
 
 .breakdown th,
 .breakdown td {
-  padding: 7px 14px;
-  border-bottom: 1px solid #eef2f6;
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
   text-align: left;
 }
 
 .breakdown th {
-  color: #5c6b7a;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  background: #3d4d5c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 

@@ -37,18 +37,25 @@ table {
 
 th,
 td {
-  padding: 8px 12px;
-  border-bottom: 1px solid #eef2f6;
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
   text-align: left;
   vertical-align: top;
 }
 
 th {
-  color: #5c6b7a;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  position: sticky;
+  top: 0;
+  background: #3d4d5c;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+tbody tr:nth-child(even) {
+  background: #f1f4f8;
 }
 
 .nowrap {

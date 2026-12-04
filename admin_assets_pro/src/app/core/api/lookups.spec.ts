@@ -34,8 +34,8 @@ describe('LookupService', () => {
   });
 
   it('transmet les filtres à l’API', async () => {
-    const promise = lookups.options('localisations', { siteId: 's1' });
-    const request = http.expectOne((req) => req.url === '/api/v1/localisations');
+    const promise = lookups.options('zones', { siteId: 's1' });
+    const request = http.expectOne((req) => req.url === '/api/v1/zones');
     expect(request.request.params.get('siteId')).toBe('s1');
     request.flush({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } });
     expect(await promise).toEqual([]);

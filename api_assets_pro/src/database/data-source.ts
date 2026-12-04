@@ -22,3 +22,4 @@ if (error) {
 export default new DataSource(
   buildDataSourceOptions(buildDatabaseConfig(value)),
 );
+

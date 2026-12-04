@@ -59,7 +59,7 @@ export const routes: Routes = [
       },
       {
         path: 'biens',
-        data: { breadcrumb: 'Biens' },
+        data: { breadcrumb: 'Gestion des Biens' },
         children: [
           {
             path: '',
@@ -67,7 +67,8 @@ export const routes: Routes = [
             canActivate: [permissionGuard('biens:read')],
             loadComponent: () =>
               import('./features/biens/assets-list-page').then((module) => module.AssetsListPage),
-            title: 'Biens',
+            title: 'Gestion des Biens',
+            data: { breadcrumbHidden: true },
           },
           {
             path: 'nouveau',
@@ -75,7 +76,7 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/biens/asset-form-page').then((module) => module.AssetFormPage),
             title: 'Nouveau bien',
-            data: { breadcrumb: 'Nouveau bien' },
+            data: { breadcrumbHidden: true },
           },
           {
             path: ':id',
@@ -156,60 +157,22 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'codes-barres',
+        canActivate: [permissionGuard('codes-barres:read')],
+        loadComponent: () =>
+          import('./features/barcodes/barcodes-list-page').then((module) => module.BarcodesListPage),
+        title: 'Codes-barres',
+        data: { breadcrumbHidden: true },
+      },
+      {
         path: 'inventaires',
+        canActivate: [permissionGuard('inventaires:read')],
+        loadComponent: () =>
+          import('./features/inventaires/inventories-list-page').then(
+            (module) => module.InventoriesListPage,
+          ),
+        title: 'Inventaires',
         data: { breadcrumb: 'Inventaires' },
-        children: [
-          {
-            path: '',
-            pathMatch: 'full',
-            canActivate: [permissionGuard('campagnes-inventaire:read')],
-            loadComponent: () =>
-              import('./features/inventaires/campaigns-list-page').then(
-                (module) => module.CampaignsListPage,
-              ),
-            title: 'Inventaires',
-          },
-          {
-            path: 'nouveau',
-            canActivate: [
-              permissionGuard('campagnes-inventaire:read', 'campagnes-inventaire:create'),
-            ],
-            loadComponent: () =>
-              import('./features/inventaires/campaign-form-page').then(
-                (module) => module.CampaignFormPage,
-              ),
-            title: 'Nouvelle campagne',
-            data: { breadcrumb: 'Nouvelle campagne' },
-          },
-          {
-            path: ':id',
-            data: { breadcrumb: 'Fiche de la campagne' },
-            children: [
-              {
-                path: '',
-                pathMatch: 'full',
-                canActivate: [permissionGuard('campagnes-inventaire:read')],
-                loadComponent: () =>
-                  import('./features/inventaires/campaign-detail-page').then(
-                    (module) => module.CampaignDetailPage,
-                  ),
-                title: 'Fiche de la campagne',
-              },
-              {
-                path: 'modifier',
-                canActivate: [
-                  permissionGuard('campagnes-inventaire:read', 'campagnes-inventaire:update'),
-                ],
-                loadComponent: () =>
-                  import('./features/inventaires/campaign-form-page').then(
-                    (module) => module.CampaignFormPage,
-                  ),
-                title: 'Modifier la campagne',
-                data: { breadcrumb: 'Modifier' },
-              },
-            ],
-          },
-        ],
       },
       {
         path: 'amortissements',
@@ -235,11 +198,6 @@ export const routes: Routes = [
         children: [
           referential('sites', 'Sites', 'sites:read', () =>
             import('./features/referentials/sites/sites-page').then((module) => module.SitesPage),
-          ),
-          referential('localisations', 'Localisations', 'localisations:read', () =>
-            import('./features/referentials/localisations/localisations-page').then(
-              (module) => module.LocalisationsPage,
-            ),
           ),
           referential('zones', 'Zones', 'zones:read', () =>
             import('./features/referentials/zones/zones-page').then((module) => module.ZonesPage),

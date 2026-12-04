@@ -39,7 +39,6 @@ export interface PlaceRef {
 /** Position complète d'un bien, telle que la liste et le scan la renvoient. */
 export interface AssetPlace {
   site: PlaceRef;
-  localisation: PlaceRef;
   zone: PlaceRef;
   emplacement: PlaceRef;
 }
@@ -58,6 +57,7 @@ export interface AssetListItem {
   famille: { id: string; libelle: string; nature: string };
   emplacement: AssetPlace;
   service: PlaceRef | null;
+  createur: { id: string; prenom: string; nom: string } | null;
   statut: AssetStatus;
   etat: AssetCondition;
   valeurAcquisition: number;
@@ -72,6 +72,7 @@ export interface Asset {
   codeBien: string;
   designation: string;
   description: string | null;
+  urlPhoto: string | null;
   categorieId: string;
   emplacementId: string;
   serviceId: string | null;

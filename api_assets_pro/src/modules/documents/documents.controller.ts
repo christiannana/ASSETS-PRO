@@ -16,7 +16,6 @@ import {
   SiteScope,
   SiteScopeService,
 } from '../auth/authorization/site-scope.service';
-import { campaignVisibilitySql } from '../../common/campaigns/campaign-scope';
 import { transferScopeSql } from '../../common/transfers/transfer-scope';
 import { Document } from './entities/document.entity';
 import { DocumentsService } from './documents.service';
@@ -54,46 +53,15 @@ export class DocumentsController {
        INNER JOIN biens_immos b ON b.id = bd.bien_id AND b.deleted_at IS NULL
        INNER JOIN emplacements e ON e.id = b.emplacement_id
        INNER JOIN zones z ON z.id = e.zone_id
-       INNER JOIN localisations l ON l.id = z.localisation_id
-       INNER JOIN sites s ON s.id = l.site_id
+       INNER JOIN sites s ON s.id = z.site_id
        WHERE bd.document_id = $1 ${siteFilter}
        LIMIT 1`,
       params,
     );
-    if (
-      !link &&
-      !(await this.visibleThroughTransfer(id, actor, scope)) &&
-      !(await this.visibleThroughCampaign(id, actor, scope))
-    ) {
+    if (!link && !(await this.visibleThroughTransfer(id, actor, scope))) {
       throw new NotFoundException('Document introuvable.');
     }
     return this.documents.open(document);
-  }
-
-  /**
-   * A document attached to a campaign (attachment or scan photo) is downloadable by
-   * whoever may read that campaign: `campagnes-inventaire:read` and the campaign
-   * visible to them (perimeter site, assigned agent or creator).
-   */
-  private async visibleThroughCampaign(
-    documentId: string,
-    actor: AuthenticatedUser,
-    scope: SiteScope,
-  ): Promise<boolean> {
-    if (!actor.permissions.has('campagnes-inventaire:read')) {
-      return false;
-    }
-    const params: unknown[] = [documentId];
-    const visibility = campaignVisibilitySql(scope, actor.userId, params);
-    const [row] = await this.dataSource.query<{ id: string }[]>(
-      `SELECT c.id
-       FROM campagnes_documents cd
-       INNER JOIN campagnes_inventaire c ON c.id = cd.campagne_id AND c.deleted_at IS NULL
-       WHERE cd.document_id = $1 ${visibility}
-       LIMIT 1`,
-      params,
-    );
-    return Boolean(row);
   }
 
   /**

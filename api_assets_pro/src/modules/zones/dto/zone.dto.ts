@@ -6,10 +6,6 @@ import { Trim } from '../../../common/validation/transformers';
 export class ZonesQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
-  localisationId?: string;
-
-  @IsOptional()
-  @IsUUID()
   siteId?: string;
 }
 
@@ -23,7 +19,7 @@ export class CreateZoneDto {
   nom!: string;
 
   @IsUUID()
-  localisationId!: string;
+  siteId!: string;
 }
 
 export class UpdateZoneDto {
@@ -39,5 +35,5 @@ export class UpdateZoneDto {
 
   @IsOptional()
   @IsUUID()
-  localisationId?: string;
+  siteId?: string;
 }

@@ -1,5 +1,12 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { NormalizeEmail } from '../../../common/validation/transformers';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { NormalizeEmail, Trim } from '../../../common/validation/transformers';
 import {
   MatchesPasswordPolicy,
   PASSWORD_MAX_LENGTH,

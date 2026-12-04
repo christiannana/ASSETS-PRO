@@ -25,15 +25,13 @@ export function transferScopeSql(
     EXISTS (
       SELECT 1 FROM emplacements pe
       INNER JOIN zones pz ON pz.id = pe.zone_id
-      INNER JOIN localisations pl ON pl.id = pz.localisation_id
-      WHERE pe.id = ${alias}.emplacement_destination_id AND pl.site_id = ANY(${index})
+      WHERE pe.id = ${alias}.emplacement_destination_id AND pz.site_id = ANY(${index})
     )
     OR EXISTS (
       SELECT 1 FROM transferts_biens_lignes sl
       INNER JOIN emplacements se ON se.id = sl.emplacement_source_id
       INNER JOIN zones sz ON sz.id = se.zone_id
-      INNER JOIN localisations sloc ON sloc.id = sz.localisation_id
-      WHERE sl.transfert_id = ${alias}.id AND sloc.site_id = ANY(${index})
+      WHERE sl.transfert_id = ${alias}.id AND sz.site_id = ANY(${index})
     )
   )`;
 }

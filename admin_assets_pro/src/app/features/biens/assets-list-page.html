@@ -1,98 +1,136 @@
-<app-page-header title="Biens" subtitle="Inventaire du patrimoine, filtré selon vos sites.">
-  @if (canExport()) {
-    <button mat-stroked-button type="button" [disabled]="exporting()" (click)="exportExcel()">
-      <app-icon name="download" />
-      {{ exporting() ? 'Export en cours…' : 'Exporter en Excel' }}
-    </button>
-  }
-  @if (canCreate()) {
-    <a mat-flat-button routerLink="/biens/nouveau">
-      <app-icon name="add" />
-      Nouveau bien
-    </a>
-  }
-</app-page-header>
-
-<div class="filters">
-  <mat-form-field class="search" appearance="outline" subscriptSizing="dynamic">
-    <app-icon matPrefix name="search" />
-    <input
-      matInput
-      type="search"
-      placeholder="Code, désignation, série, marque…"
-      aria-label="Rechercher un bien"
-      autocomplete="off"
-      [value]="searchText()"
-      (input)="onSearch($event)"
-    />
-  </mat-form-field>
-  @for (filter of filterDefs; track filter.key) {
-    <app-filter-select [def]="filter" [values]="filters()" (changed)="setFilter(filter.key, $event)" />
-  }
-  <button mat-button type="button" [attr.aria-expanded]="showMore()" (click)="showMore.set(!showMore())">
-    <app-icon name="filter_list" />
-    {{ showMore() ? 'Moins de filtres' : 'Plus de filtres' }}
-  </button>
-  @if (hasFilters()) {
-    <button mat-button type="button" (click)="clearFilters()">Effacer</button>
-  }
-</div>
-
-@if (showMore()) {
-  <div class="filters">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
-      <mat-label>Acquis à partir du</mat-label>
-      <input matInput autocomplete="off" placeholder="jj/mm/aaaa" [matDatepicker]="from" [value]="dateFrom()" (dateChange)="setDate('from', $event)" />
-      <mat-datepicker-toggle matSuffix [for]="from" />
-      <mat-datepicker #from />
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
-      <mat-label>Acquis jusqu’au</mat-label>
-      <input matInput autocomplete="off" placeholder="jj/mm/aaaa" [matDatepicker]="to" [value]="dateTo()" (dateChange)="setDate('to', $event)" />
-      <mat-datepicker-toggle matSuffix [for]="to" />
-      <mat-datepicker #to />
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="amount">
-      <mat-label>Valeur minimale</mat-label>
-      <input matInput inputmode="decimal" autocomplete="off" [value]="valueMin()" (change)="setValue('min', $event)" />
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="amount">
-      <mat-label>Valeur maximale</mat-label>
-      <input matInput inputmode="decimal" autocomplete="off" [value]="valueMax()" (change)="setValue('max', $event)" />
-    </mat-form-field>
+<header class="head">
+  <div>
+    <h1>Gestion des Biens</h1>
+    <p>Inventaire du patrimoine, filtré selon vos sites.</p>
   </div>
-}
+  <div class="head-actions">
+    @if (canImport()) {
+      <button class="btn" type="button" (click)="openImport()">
+        <app-icon name="upload" />
+        <span>Importer les biens</span>
+      </button>
+    }
+    @if (canExport()) {
+      <button class="btn" type="button" [disabled]="exporting()" (click)="exportExcel()">
+        <app-icon name="download" />
+        <span>{{ exporting() ? 'Export en cours…' : 'Exporter en Excel' }}</span>
+      </button>
+    }
+    @if (canCreate()) {
+      <a class="btn btn-primary" routerLink="/biens/nouveau">
+        <app-icon name="add" />
+        <span>Nouveau bien</span>
+      </a>
+    }
+  </div>
+</header>
 
-<div class="sorting">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort">
-    <mat-label>Trier par</mat-label>
-    <mat-select [value]="sortField()" (selectionChange)="setSort($event.value)">
-      @for (option of sorts; track option.value) {
-        <mat-option [value]="option.value">{{ option.label }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-  <button
-    mat-icon-button
-    type="button"
-    [matTooltip]="sortDescending() ? 'Ordre décroissant' : 'Ordre croissant'"
-    [attr.aria-label]="sortDescending() ? 'Ordre décroissant, cliquer pour inverser' : 'Ordre croissant, cliquer pour inverser'"
-    (click)="toggleDirection()"
-  >
-    <app-icon [name]="sortDescending() ? 'arrow_downward' : 'arrow_upward'" />
-  </button>
-  @if (page()) {
-    <span class="count" role="status">{{ total() }} bien{{ total() > 1 ? 's' : '' }}</span>
-  }
-</div>
+<div class="page-scroll" (scroll)="closeMenu()">
+<details class="panel">
+  <summary>
+    <app-icon name="filter_list" />
+    <span>Filtres</span>
+    @if (activeFilters() > 0) {
+      <span class="badge">{{ activeFilters() }}</span>
+    }
+  </summary>
+  <div class="fields">
+    <label class="field field-wide">
+      Recherche
+      <input
+        type="search"
+        placeholder="Code, désignation, série, marque…"
+        aria-label="Rechercher un bien"
+        autocomplete="off"
+        [value]="searchText()"
+        (input)="onSearch($event)"
+      />
+    </label>
+    <label class="field">
+      Statut
+      <select aria-label="Statut" [value]="filters()['statut'] ?? ''" (change)="setFilter('statut', selectValue($event))">
+        <option value="">Tous</option>
+        @for (option of statuses; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      État
+      <select aria-label="État" [value]="filters()['etat'] ?? ''" (change)="setFilter('etat', selectValue($event))">
+        <option value="">Tous</option>
+        @for (option of conditions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Catégorie
+      <select aria-label="Catégorie" [value]="filters()['categorieId'] ?? ''" (change)="setFilter('categorieId', selectValue($event))">
+        <option value="">Toutes</option>
+        @for (option of categories(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Site
+      <select aria-label="Site" [value]="filters()['siteId'] ?? ''" (change)="setFilter('siteId', selectValue($event))">
+        <option value="">Tous</option>
+        @for (option of sites(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Service
+      <select aria-label="Service" [value]="filters()['serviceId'] ?? ''" (change)="setFilter('serviceId', selectValue($event))">
+        <option value="">Tous</option>
+        @for (option of services(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Code-barres
+      <select aria-label="Code-barres" [value]="filters()['avecCodeBarre'] ?? ''" (change)="setFilter('avecCodeBarre', selectValue($event))">
+        <option value="">Indifférent</option>
+        @for (option of barcodeOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Acquis à partir du
+      <input type="date" aria-label="Acquis à partir du" [value]="dateFrom()" (change)="setDate('from', $event)" />
+    </label>
+    <label class="field">
+      Acquis jusqu’au
+      <input type="date" aria-label="Acquis jusqu’au" [value]="dateTo()" (change)="setDate('to', $event)" />
+    </label>
+    <label class="field">
+      Valeur minimale
+      <input type="text" inputmode="decimal" autocomplete="off" aria-label="Valeur minimale" [value]="valueMin()" (change)="setValue('min', $event)" />
+    </label>
+    <label class="field">
+      Valeur maximale
+      <input type="text" inputmode="decimal" autocomplete="off" aria-label="Valeur maximale" [value]="valueMax()" (change)="setValue('max', $event)" />
+    </label>
+    @if (hasFilters()) {
+      <div class="field-action">
+        <button class="btn btn-quiet" type="button" (click)="clearFilters()">Effacer les filtres</button>
+      </div>
+    }
+  </div>
+</details>
 
 @if (errorLine(); as message) {
   <div class="banner" role="alert">
     <app-icon name="error" />
     <span>{{ message }}</span>
-    <button mat-stroked-button type="button" (click)="reload()">
+    <button class="btn" type="button" (click)="reload()">
       <app-icon name="refresh" />
-      Réessayer
+      <span>Réessayer</span>
     </button>
   </div>
 } @else if (list.isLoading() && !page()) {
@@ -105,83 +143,163 @@
   <div class="empty">
     @if (hasFilters()) {
       <p>Aucun bien pour ces filtres.</p>
-      <button mat-stroked-button type="button" (click)="clearFilters()">Effacer les filtres</button>
+      <button class="btn" type="button" (click)="clearFilters()">Effacer les filtres</button>
     } @else {
       <p>Aucun bien pour le moment.</p>
       @if (canCreate()) {
-        <a mat-flat-button routerLink="/biens/nouveau">
+        <a class="btn btn-primary" routerLink="/biens/nouveau">
           <app-icon name="add" />
-          Nouveau bien
+          <span>Nouveau bien</span>
         </a>
       }
     }
   </div>
 } @else {
-  <div class="table-wrap" [class.is-loading]="list.isLoading()">
-    <table mat-table [dataSource]="rows()">
-      <ng-container matColumnDef="codeBien">
-        <th mat-header-cell *matHeaderCellDef>Code</th>
-        <td mat-cell *matCellDef="let row">
-          <a class="code" [routerLink]="['/biens', row.id]" (click)="$event.stopPropagation()">{{ row.codeBien }}</a>
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="designation">
-        <th mat-header-cell *matHeaderCellDef>Désignation</th>
-        <td mat-cell *matCellDef="let row">{{ row.designation }}</td>
-      </ng-container>
-      <ng-container matColumnDef="categorie">
-        <th mat-header-cell *matHeaderCellDef>Catégorie</th>
-        <td mat-cell *matCellDef="let row">{{ row.categorie.libelle }}</td>
-      </ng-container>
-      <ng-container matColumnDef="lieu">
-        <th mat-header-cell *matHeaderCellDef>Lieu</th>
-        <td
-          mat-cell
-          *matCellDef="let row"
-          [matTooltip]="row.emplacement.localisation.nom + ' › ' + row.emplacement.zone.nom"
-        >
-          {{ row.emplacement.site.nom }} › {{ row.emplacement.emplacement.nom }}
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="service">
-        <th mat-header-cell *matHeaderCellDef>Service</th>
-        <td mat-cell *matCellDef="let row">
-          @if (row.service) {
-            {{ row.service.nom }}
-          } @else {
-            <span class="muted">—</span>
+  <section class="table-card" [class.is-loading]="list.isLoading()" aria-label="Liste des biens">
+    <div class="toolbar">
+      <p class="count" role="status">{{ total() }} bien{{ total() > 1 ? 's' : '' }}</p>
+      <label class="sort">
+        Trier par
+        <select aria-label="Trier par" [value]="sortField()" (change)="setSort(selectValue($event))">
+          @for (option of sorts; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
           }
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="statut">
-        <th mat-header-cell *matHeaderCellDef>Statut</th>
-        <td mat-cell *matCellDef="let row">
-          @let state = status(row.statut);
-          <app-status-tag [label]="state.label" [tone]="state.tone" />
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="etat">
-        <th mat-header-cell *matHeaderCellDef>État</th>
-        <td mat-cell *matCellDef="let row">
-          @let state = condition(row.etat);
-          <app-status-tag [label]="state.label" [tone]="state.tone" />
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="valeur">
-        <th mat-header-cell *matHeaderCellDef class="end">Valeur d’acquisition</th>
-        <td mat-cell *matCellDef="let row" class="end">{{ row.valeurAcquisition | montant }} {{ row.devise }}</td>
-      </ng-container>
+        </select>
+      </label>
+      <button
+        class="chip"
+        type="button"
+        [class.is-on]="withoutBarcode()"
+        [attr.aria-pressed]="withoutBarcode()"
+        (click)="toggleWithoutBarcode()"
+      >
+        <app-icon name="qr_code_scanner" />
+        <span>Sans code-barres</span>
+      </button>
+      <button
+        class="btn btn-icon"
+        type="button"
+        [attr.aria-label]="sortDescending() ? 'Ordre décroissant, cliquer pour inverser' : 'Ordre croissant, cliquer pour inverser'"
+        [attr.title]="sortDescending() ? 'Ordre décroissant' : 'Ordre croissant'"
+        (click)="toggleDirection()"
+      >
+        <app-icon [name]="sortDescending() ? 'arrow_downward' : 'arrow_upward'" />
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Désignation</th>
+            <th>Catégorie</th>
+            <th>Lieu</th>
+            <th>Service</th>
+            <th>Créé par</th>
+            <th>Statut</th>
+            <th>État</th>
+            <th class="end">Valeur d’acquisition</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr (click)="open(row)">
+              <td>
+                <button class="code" type="button" (click)="open(row); $event.stopPropagation()">{{ row.codeBien }}</button>
+              </td>
+              <td class="name">{{ row.designation }}</td>
+              <td>{{ row.categorie.libelle }}</td>
+              <td [attr.title]="placeTitle(row)">{{ row.emplacement.site.nom }} › {{ row.emplacement.emplacement.nom }}</td>
+              <td>
+                @if (row.service) {
+                  {{ row.service.nom }}
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                @if (row.createur; as person) {
+                  {{ person.prenom }} {{ person.nom }}
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                @let state = status(row.statut);
+                <span class="tag" [attr.data-tone]="state.tone">{{ state.label }}</span>
+              </td>
+              <td>
+                @let shape = condition(row.etat);
+                <span class="tag" [attr.data-tone]="shape.tone">{{ shape.label }}</span>
+              </td>
+              <td class="end">{{ row.valeurAcquisition | montant }} {{ row.devise }}</td>
+              <td class="actions-col" (click)="$event.stopPropagation()">
+                <button
+                  class="btn btn-icon"
+                  type="button"
+                  aria-haspopup="menu"
+                  [attr.aria-expanded]="menu()?.id === row.id"
+                  [attr.aria-label]="'Actions pour ' + row.codeBien"
+                  (click)="toggleMenu(row, $event)"
+                >
+                  <app-icon name="more_vert" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <footer class="pager">
+      <p class="pager-range">{{ rangeLabel() }}</p>
+      <div class="pager-tools">
+        <label class="pager-size">
+          <span>Par page</span>
+          <select aria-label="Nombre de biens par page" [value]="pageSize()" (change)="setPageSize($event)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <nav class="pager-nav" aria-label="Pagination">
+          <button class="btn btn-icon" type="button" aria-label="Page précédente" [disabled]="pageIndex() === 0" (click)="previousPage()">
+            <app-icon name="chevron_left" />
+          </button>
+          <span class="pager-page">{{ pageIndex() + 1 }}<span> / {{ pageCount() }}</span></span>
+          <button class="btn btn-icon" type="button" aria-label="Page suivante" [disabled]="pageIndex() + 1 >= pageCount()" (click)="nextPage()">
+            <app-icon name="chevron_right" />
+          </button>
+        </nav>
+      </div>
+    </footer>
+  </section>
+}
+</div>
 
-      <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"></tr>
-    </table>
+@if (menuRow(); as row) {
+  <div
+    class="menu"
+    role="menu"
+    [style.top.px]="menu()!.top"
+    [style.left.px]="menu()!.left"
+    (click)="$event.stopPropagation()"
+  >
+    <button role="menuitem" type="button" (click)="open(row)">
+      <app-icon name="visibility" />
+      <span>Fiche bien</span>
+    </button>
+    @if (canEdit(row)) {
+      <a role="menuitem" [routerLink]="['/biens', row.id, 'modifier']" (click)="closeMenu()">
+        <app-icon name="edit" />
+        <span>Modifier</span>
+      </a>
+    }
+    @if (canRemove(row)) {
+      <button class="danger" role="menuitem" type="button" (click)="remove(row)">
+        <app-icon name="delete" />
+        <span>Supprimer</span>
+      </button>
+    }
   </div>
-  <mat-paginator
-    [length]="total()"
-    [pageSize]="pageSize()"
-    [pageIndex]="pageIndex()"
-    [pageSizeOptions]="pageSizes"
-    [showFirstLastButtons]="true"
-    (page)="onPage($event)"
-  />
 }

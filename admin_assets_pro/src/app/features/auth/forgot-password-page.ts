@@ -2,16 +2,13 @@ import { Component, inject, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormField, email, form, required } from '@angular/forms/signals';
-import { MatButton } from '@angular/material/button';
-import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { AuthService } from '../../core/auth/auth.service';
 
 const ACCEPTED = 'Si un compte correspond à cette adresse, un message a été envoyé.';
 
 @Component({
   selector: 'app-forgot-password-page',
-  imports: [NgOptimizedImage, RouterLink, FormField, MatButton, MatFormField, MatLabel, MatError, MatInput],
+  imports: [NgOptimizedImage, RouterLink, FormField],
   templateUrl: './forgot-password-page.html',
   styleUrl: './auth-card.css',
 })

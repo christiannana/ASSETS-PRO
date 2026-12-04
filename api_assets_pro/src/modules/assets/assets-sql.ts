@@ -4,15 +4,14 @@ import { escapeLikePattern } from '../../database/sql.util';
 import { SiteScope } from '../auth/authorization/site-scope.service';
 import type { AssetsQueryDto } from './dto/asset.dto';
 
-/** Aliases: b asset, c category, f family, e place, z zone, l location, s site, sv department, cb active barcode. */
+/** Aliases: b asset, c category, f family, e place, z zone, s site, sv department, cb active barcode. */
 export const ASSET_LIST_FROM = `
   FROM biens_immos b
   INNER JOIN categorie_biens c ON c.id = b.categorie_id
   INNER JOIN famille_biens f ON f.id = c.famille_id
   INNER JOIN emplacements e ON e.id = b.emplacement_id
   INNER JOIN zones z ON z.id = e.zone_id
-  INNER JOIN localisations l ON l.id = z.localisation_id
-  INNER JOIN sites s ON s.id = l.site_id
+  INNER JOIN sites s ON s.id = z.site_id
   LEFT JOIN services sv ON sv.id = b.service_id AND sv.deleted_at IS NULL
   LEFT JOIN codes_barres cb ON cb.bien_id = b.id AND cb.actif = true AND cb.deleted_at IS NULL
 `;
@@ -52,11 +51,11 @@ export function pushAssetFilters(
     ['f.nature', query.nature],
     ['b.fournisseur_id', query.fournisseurId],
     ['s.id', query.siteId],
-    ['l.id', query.localisationId],
     ['z.id', query.zoneId],
     ['b.emplacement_id', query.emplacementId],
     ['b.service_id', query.serviceId],
     ['b.centre_cout_id', query.centreCoutId],
+    ['b.created_by', query.createdBy],
     ['b.etat', query.etat],
   ];
   for (const [column, value] of equals) {

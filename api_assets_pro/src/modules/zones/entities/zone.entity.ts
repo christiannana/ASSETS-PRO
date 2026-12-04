@@ -1,9 +1,9 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../../database/base.entity';
-import { Location } from '../../locations/entities/location.entity';
+import { Site } from '../../sites/entities/site.entity';
 
 @Entity('zones')
-@Index('uq_zones_localisation_id_code', { synchronize: false })
+@Index('uq_zones_site_id_code', { synchronize: false })
 export class Zone extends BaseEntity {
   @Column({ name: 'code', type: 'varchar', length: 30 })
   code!: string;
@@ -12,10 +12,10 @@ export class Zone extends BaseEntity {
   nom!: string;
 
   @Index()
-  @Column({ name: 'localisation_id', type: 'uuid' })
-  localisationId!: string;
+  @Column({ name: 'site_id', type: 'uuid' })
+  siteId!: string;
 
-  @ManyToOne(() => Location, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'localisation_id' })
-  localisation?: Location;
+  @ManyToOne(() => Site, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'site_id' })
+  site?: Site;
 }

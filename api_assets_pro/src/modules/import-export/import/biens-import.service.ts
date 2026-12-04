@@ -27,6 +27,7 @@ import { BarcodeType } from '../../barcodes/enums/barcode-type.enum';
 import { SettingsService } from '../../settings/settings.service';
 import { SETTING_KEYS } from '../../settings/setting-keys';
 import { ImportMode, ImportStatus } from '../enums/import.enums';
+import { MAX_IMPORT_BYTES } from './biens-columns';
 import { ImportFileError, readBiensFile } from './biens-file-reader';
 import { loadImportReferences } from './biens-references';
 import { ResolvedAssetRow, resolveBiensRows } from './biens-resolver';
@@ -119,6 +120,9 @@ export class BiensImportService {
       throw unprocessable(
         'Le fichier Excel (champ « fichier ») est obligatoire.',
       );
+    }
+    if (file.buffer.length > MAX_IMPORT_BYTES) {
+      throw new PayloadTooLargeException('Le fichier ne doit pas dépasser 5 Mo.');
     }
     const maxMo = await this.settings.getPositiveNumber(
       SETTING_KEYS.TAILLE_MAX_UPLOAD_MO,
@@ -376,7 +380,7 @@ export class BiensImportService {
     codeBien: string,
     userId: string,
   ): AssetSnapshotSource &
-    Pick<Asset, 'id' | 'numeroFacture' | 'numeroBonCommande'> & {
+    Pick<Asset, 'id' | 'numeroFacture' | 'numeroBonCommande' | 'urlPhoto'> & {
       createdBy: string;
       updatedBy: string;
     } {
@@ -410,6 +414,7 @@ export class BiensImportService {
       tauxAmortissement: item.depreciation.taux,
       coefficientDegressif: item.depreciation.coefficient,
       garantieFin: row.garantieFin,
+      urlPhoto: row.urlPhoto,
       dateSortie: null,
       motifSortie: null,
       valeurCession: null,

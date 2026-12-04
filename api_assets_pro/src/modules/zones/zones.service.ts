@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   Paginated,
   paginateQuery,
@@ -9,6 +9,7 @@ import {
   assertParentMoveAllowed,
   assertParentNotDeleted,
   assertUnused,
+  assertVisibleSite,
   insertId,
 } from '../../common/referentials/guards';
 import { conflict, notFound } from '../../common/referentials/http';
@@ -18,7 +19,6 @@ import {
   applySiteScope,
 } from '../../common/referentials/query';
 import {
-  SiteScope,
   SiteScopeService,
   canAccessSite,
 } from '../auth/authorization/site-scope.service';
@@ -42,16 +42,10 @@ export class ZonesService {
     const scope = await this.siteScope.getScope(actor.userId);
     const qb = this.zones
       .createQueryBuilder('zone')
-      .innerJoin('zone.localisation', 'localisation')
-      .andWhere('localisation.deletedAt IS NULL');
-    applySiteScope(qb, scope, 'localisation.siteId');
-    applyEquals(
-      qb,
-      'zone.localisationId',
-      'localisationId',
-      query.localisationId,
-    );
-    applyEquals(qb, 'localisation.siteId', 'siteId', query.siteId);
+      .innerJoin('zone.site', 'site')
+      .andWhere('site.deletedAt IS NULL');
+    applySiteScope(qb, scope, 'zone.siteId');
+    applyEquals(qb, 'zone.siteId', 'siteId', query.siteId);
     applySearch(qb, 'zone', ['code', 'nom'], query.search);
     return paginateQuery(
       qb,
@@ -77,11 +71,11 @@ export class ZonesService {
     actor: AuthenticatedUser,
   ): Promise<ZoneResponse> {
     const scope = await this.siteScope.getScope(actor.userId);
-    await this.assertVisibleLocation(scope, dto.localisationId);
+    await assertVisibleSite(this.zones.manager, scope, dto.siteId);
     const id = await insertId(this.zones, {
       code: dto.code,
       nom: dto.nom,
-      localisationId: dto.localisationId,
+      siteId: dto.siteId,
       createdBy: actor.userId,
       updatedBy: actor.userId,
     });
@@ -94,12 +88,9 @@ export class ZonesService {
     actor: AuthenticatedUser,
   ): Promise<ZoneResponse> {
     const current = await this.getVisible(id, actor);
-    if (
-      dto.localisationId !== undefined &&
-      dto.localisationId !== current.localisationId
-    ) {
+    if (dto.siteId !== undefined && dto.siteId !== current.siteId) {
       const scope = await this.siteScope.getScope(actor.userId);
-      await this.assertVisibleLocation(scope, dto.localisationId);
+      await assertVisibleSite(this.zones.manager, scope, dto.siteId);
       await assertParentMoveAllowed(this.zones.manager, 'zone', id);
     }
     await this.zones.update(
@@ -107,9 +98,7 @@ export class ZonesService {
       {
         ...(dto.code !== undefined ? { code: dto.code } : {}),
         ...(dto.nom !== undefined ? { nom: dto.nom } : {}),
-        ...(dto.localisationId !== undefined
-          ? { localisationId: dto.localisationId }
-          : {}),
+        ...(dto.siteId !== undefined ? { siteId: dto.siteId } : {}),
         updatedBy: actor.userId,
       },
     );
@@ -130,19 +119,14 @@ export class ZonesService {
     if (!zone) {
       throw notFound('Zone introuvable.');
     }
-    const siteId = await this.siteIdOfLocation(zone.localisationId);
     const scope = await this.siteScope.getScope(actor.userId);
-    if (!siteId || !canAccessSite(scope, siteId)) {
+    if (!canAccessSite(scope, zone.siteId)) {
       throw notFound('Zone introuvable.');
     }
     if (zone.deletedAt === null) {
       throw conflict('DEJA_ACTIF', "Cette ressource n'est pas supprimée.");
     }
-    await assertParentNotDeleted(
-      this.zones.manager,
-      'localisations',
-      zone.localisationId,
-    );
+    await assertParentNotDeleted(this.zones.manager, 'sites', zone.siteId);
     zone.deletedAt = null;
     zone.updatedBy = actor.userId;
     await this.zones.save(zone);
@@ -156,45 +140,14 @@ export class ZonesService {
     const scope = await this.siteScope.getScope(actor.userId);
     const qb = this.zones
       .createQueryBuilder('zone')
-      .innerJoin('zone.localisation', 'localisation')
+      .innerJoin('zone.site', 'site')
       .where('zone.id = :id', { id })
-      .andWhere('localisation.deletedAt IS NULL');
-    applySiteScope(qb, scope, 'localisation.siteId');
+      .andWhere('site.deletedAt IS NULL');
+    applySiteScope(qb, scope, 'zone.siteId');
     const zone = await qb.getOne();
     if (!zone) {
       throw notFound('Zone introuvable.');
     }
     return zone;
   }
-
-  private async assertVisibleLocation(
-    scope: SiteScope,
-    localisationId: string,
-  ): Promise<void> {
-    const siteId = await this.siteIdOfLocation(localisationId, true);
-    if (!siteId || !canAccessSite(scope, siteId)) {
-      throw notFound('Localisation introuvable.');
-    }
-  }
-
-  private async siteIdOfLocation(
-    localisationId: string,
-    activeOnly = false,
-  ): Promise<string | null> {
-    return siteIdOfLocation(this.zones.manager, localisationId, activeOnly);
-  }
-}
-
-async function siteIdOfLocation(
-  manager: EntityManager,
-  localisationId: string,
-  activeOnly: boolean,
-): Promise<string | null> {
-  const [row] = await manager.query<{ siteId: string }[]>(
-    `SELECT site_id AS "siteId"
-     FROM localisations
-     WHERE id = $1 ${activeOnly ? 'AND deleted_at IS NULL' : ''}`,
-    [localisationId],
-  );
-  return row?.siteId ?? null;
 }

@@ -1,16 +1,30 @@
-@if (errorLine(); as message) {
-  <div class="banner" role="alert">
-    <app-icon name="error" />
-    <span>{{ message }}</span>
-    <button mat-stroked-button type="button" (click)="asset.reload()">Réessayer</button>
-    <a mat-button routerLink="/biens">Retour à la liste</a>
-  </div>
-} @else if (current(); as bien) {
-  <header class="head">
+@if (!inDialog) {
+  <button class="scrim" type="button" aria-label="Fermer la fiche" (click)="close()"></button>
+}
+
+<section class="sheet" [attr.role]="inDialog ? null : 'dialog'" [attr.aria-modal]="inDialog ? null : true" aria-labelledby="fiche-titre">
+  <header class="bar">
     <div class="identity">
-      <a class="back" routerLink="/biens"><app-icon name="arrow_back" /> Biens</a>
-      <p class="code">{{ bien.codeBien }}</p>
-      <h1>{{ bien.designation }}</h1>
+      @if (current(); as bien) {
+        <h1 id="fiche-titre">{{ bien.designation }}</h1>
+        <p class="code">{{ bien.codeBien }}</p>
+      } @else {
+        <h1 id="fiche-titre">Fiche du bien</h1>
+      }
+    </div>
+    <button class="close" type="button" aria-label="Fermer" (click)="close()">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  @if (errorLine(); as message) {
+    <div class="banner" role="alert">
+      <app-icon name="error" />
+      <span>{{ message }}</span>
+      <button class="btn" type="button" (click)="asset.reload()">Réessayer</button>
+    </div>
+  } @else if (current(); as bien) {
+    <div class="meta">
       <div class="tags">
         @let state = status(bien.statut);
         @let shape = condition(bien.etat);
@@ -18,64 +32,79 @@
         <app-status-tag [label]="shape.label" [tone]="shape.tone" />
         <span class="value">{{ bien.valeurAcquisition | montant }} {{ bien.devise }}</span>
       </div>
+      <div class="actions">
+        @if (canEdit()) {
+          <button class="btn btn-primary" type="button" (click)="edit(bien)">
+            <app-icon name="edit" />
+            <span>Modifier</span>
+          </button>
+        }
+        @if (canExit()) {
+          <button class="btn" type="button" (click)="openExit(bien)">
+            <app-icon name="exit_to_app" />
+            <span>Sortie</span>
+          </button>
+        }
+        @if (canRemove()) {
+          <button class="btn btn-danger" type="button" (click)="remove(bien)">
+            <app-icon name="delete" />
+            <span>Supprimer</span>
+          </button>
+        }
+        @if (canCancelExit()) {
+          <button class="btn" type="button" (click)="cancelExit(bien)">
+            <app-icon name="undo" />
+            <span>Annuler la sortie</span>
+          </button>
+        }
+      </div>
     </div>
-    <div class="actions">
-      @if (canEdit()) {
-        <a mat-flat-button [routerLink]="['/biens', bien.id, 'modifier']">
-          <app-icon name="edit" />
-          Modifier
-        </a>
-      }
-      @if (canExit()) {
-        <button mat-stroked-button type="button" (click)="openExit(bien)">
-          <app-icon name="exit_to_app" />
-          Sortie
-        </button>
-      }
-      @if (canCancelExit()) {
-        <button mat-stroked-button type="button" (click)="cancelExit(bien)">
-          <app-icon name="undo" />
-          Annuler la sortie
-        </button>
-      }
-    </div>
-  </header>
 
-  <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false" [dynamicHeight]="false">
-    <mat-tab label="Résumé">
-      <ng-template matTabContent>
-        <app-asset-summary [asset]="bien" />
-      </ng-template>
-    </mat-tab>
-    @if (showDocuments()) {
-      <mat-tab label="Documents">
-        <ng-template matTabContent>
-          <app-documents-panel [path]="'/biens/' + bien.id" subject="ce bien" />
-        </ng-template>
-      </mat-tab>
-    }
-    <mat-tab label="Code-barres">
-      <ng-template matTabContent>
-        <app-asset-barcode [asset]="bien" (changed)="asset.reload()" />
-      </ng-template>
-    </mat-tab>
-    <mat-tab label="Historique">
-      <ng-template matTabContent>
-        <app-asset-history [asset]="bien" />
-      </ng-template>
-    </mat-tab>
-    @if (showPlan()) {
-      <mat-tab label="Plan d’amortissement">
-        <ng-template matTabContent>
-          <app-asset-plan [asset]="bien" />
-        </ng-template>
-      </mat-tab>
-    }
-  </mat-tab-group>
-} @else {
-  <div class="skeleton-block" role="status" aria-label="Chargement de la fiche">
-    <span class="skeleton"></span>
-    <span class="skeleton"></span>
-    <span class="skeleton short"></span>
-  </div>
-}
+    <div class="body">
+      <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false" [dynamicHeight]="false">
+        <mat-tab label="Résumé">
+          <ng-template matTabContent>
+            <app-asset-summary [asset]="bien" />
+          </ng-template>
+        </mat-tab>
+        @if (showDocuments()) {
+          <mat-tab label="Documents">
+            <ng-template matTabContent>
+              <app-documents-panel [path]="'/biens/' + bien.id" subject="ce bien" />
+            </ng-template>
+          </mat-tab>
+        }
+        <mat-tab label="Code-barres">
+          <ng-template matTabContent>
+            <app-asset-barcode [asset]="bien" (changed)="noteChange(); asset.reload()" />
+          </ng-template>
+        </mat-tab>
+        <mat-tab label="Historique">
+          <ng-template matTabContent>
+            <app-asset-history [asset]="bien" />
+          </ng-template>
+        </mat-tab>
+        @if (showInventories()) {
+          <mat-tab label="Inventaires">
+            <ng-template matTabContent>
+              <app-asset-inventories [asset]="bien" />
+            </ng-template>
+          </mat-tab>
+        }
+        @if (showPlan()) {
+          <mat-tab label="Plan d’amortissement">
+            <ng-template matTabContent>
+              <app-asset-plan [asset]="bien" />
+            </ng-template>
+          </mat-tab>
+        }
+      </mat-tab-group>
+    </div>
+  } @else {
+    <div class="skeleton-block" role="status" aria-label="Chargement de la fiche">
+      <span class="skeleton"></span>
+      <span class="skeleton"></span>
+      <span class="skeleton short"></span>
+    </div>
+  }
+</section>

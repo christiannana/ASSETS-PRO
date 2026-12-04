@@ -52,6 +52,9 @@ export class Asset extends BaseEntity {
   @Column({ name: 'description', type: 'text', nullable: true })
   description!: string | null;
 
+  @Column({ name: 'url_photo', type: 'varchar', length: 2000, nullable: true })
+  urlPhoto!: string | null;
+
   @Index()
   @Column({ name: 'categorie_id', type: 'uuid' })
   categorieId!: string;

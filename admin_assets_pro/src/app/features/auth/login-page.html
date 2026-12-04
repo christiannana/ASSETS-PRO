@@ -9,48 +9,63 @@
 
   <section class="panel">
     <form (submit)="submit($event)" novalidate>
-      <h2>Connexion</h2>
-      <p class="subtitle">Saisissez les identifiants de votre compte.</p>
+      <header class="form-head">
+        <img src="/brand/logo.png" width="44" height="44" alt="" />
+        <div>
+          <h2>Connexion</h2>
+          <p class="subtitle">Saisissez les identifiants de votre compte.</p>
+        </div>
+      </header>
 
       @if (erreur()) {
         <p class="notice" role="alert">{{ erreur() }}</p>
       }
 
-      <mat-form-field appearance="outline">
-        <mat-label>E-mail</mat-label>
-        <input matInput type="email" autocomplete="username" [formField]="loginForm.email" />
-        @if (loginForm.email().touched() && loginForm.email().invalid()) {
-          <mat-error>{{ firstError('email') }}</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Mot de passe</mat-label>
+      <div class="field" [class.is-invalid]="emailInvalid()">
+        <label for="email">E-mail</label>
         <input
-          matInput
-          [type]="passwordVisible() ? 'text' : 'password'"
-          autocomplete="current-password"
-          [formField]="loginForm.motDePasse"
+          id="email"
+          type="email"
+          autocomplete="username"
+          placeholder="nom@organisation.fr"
+          [formField]="loginForm.email"
+          [attr.aria-invalid]="emailInvalid()"
+          [attr.aria-describedby]="emailInvalid() ? 'email-error' : null"
         />
-        <button
-          mat-icon-button
-          matSuffix
-          type="button"
-          [matTooltip]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
-          [attr.aria-label]="
-            passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-          "
-          [attr.aria-pressed]="passwordVisible()"
-          (click)="togglePassword()"
-        >
-          <app-icon [name]="passwordVisible() ? 'visibility_off' : 'visibility'" />
-        </button>
-        @if (loginForm.motDePasse().touched() && loginForm.motDePasse().invalid()) {
-          <mat-error>{{ firstError('motDePasse') }}</mat-error>
+        @if (emailInvalid()) {
+          <small id="email-error">{{ firstError('email') }}</small>
         }
-      </mat-form-field>
+      </div>
 
-      <button mat-flat-button type="submit" [disabled]="loginForm().invalid() || pending()">
+      <div class="field" [class.is-invalid]="passwordInvalid()">
+        <label for="password">Mot de passe</label>
+        <div class="password">
+          <input
+            id="password"
+            autocomplete="current-password"
+            placeholder="Votre mot de passe"
+            [type]="passwordVisible() ? 'text' : 'password'"
+            [formField]="loginForm.motDePasse"
+            [attr.aria-invalid]="passwordInvalid()"
+            [attr.aria-describedby]="passwordInvalid() ? 'password-error' : null"
+          />
+          <button
+            class="reveal"
+            type="button"
+            [attr.aria-label]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            [attr.aria-pressed]="passwordVisible()"
+            [attr.title]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            (click)="togglePassword()"
+          >
+            <app-icon [name]="passwordVisible() ? 'visibility_off' : 'visibility'" />
+          </button>
+        </div>
+        @if (passwordInvalid()) {
+          <small id="password-error">{{ firstError('motDePasse') }}</small>
+        }
+      </div>
+
+      <button class="submit" type="submit" [disabled]="loginForm().invalid() || pending()">
         {{ pending() ? 'Connexion…' : 'Se connecter' }}
       </button>
       <a class="quiet" routerLink="/mot-de-passe-oublie">Mot de passe oublié</a>

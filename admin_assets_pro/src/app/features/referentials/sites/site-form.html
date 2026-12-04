@@ -32,33 +32,21 @@
     } @else if (treeError(); as message) {
       <p class="notice" role="alert">{{ message }}</p>
     } @else if (tree.value(); as site) {
-      @if (site.localisations.length === 0) {
-        <p class="muted">Aucune localisation pour ce site.</p>
+      @if (site.zones.length === 0) {
+        <p class="muted">Aucune zone pour ce site.</p>
       }
       <ul class="tree">
-        @for (location of site.localisations; track location.id) {
+        @for (zone of site.zones; track zone.id) {
           <li>
-            <span class="node"
-              ><strong>{{ location.code }}</strong> {{ location.nom }}
-              <small>{{ locationType[location.type]?.label ?? location.type }}</small></span
-            >
-            @if (location.zones.length > 0) {
+            <span class="node"><strong>{{ zone.code }}</strong> {{ zone.nom }}</span>
+            @if (zone.emplacements.length > 0) {
               <ul>
-                @for (zone of location.zones; track zone.id) {
+                @for (place of zone.emplacements; track place.id) {
                   <li>
-                    <span class="node"><strong>{{ zone.code }}</strong> {{ zone.nom }}</span>
-                    @if (zone.emplacements.length > 0) {
-                      <ul>
-                        @for (place of zone.emplacements; track place.id) {
-                          <li>
-                            <span class="node"
-                              ><strong>{{ place.code }}</strong> {{ place.nom }}
-                              <small>{{ placeType[place.type]?.label ?? place.type }}</small></span
-                            >
-                          </li>
-                        }
-                      </ul>
-                    }
+                    <span class="node"
+                      ><strong>{{ place.code }}</strong> {{ place.nom }}
+                      <small>{{ placeType[place.type]?.label ?? place.type }}</small></span
+                    >
                   </li>
                 }
               </ul>

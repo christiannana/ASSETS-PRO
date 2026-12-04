@@ -51,14 +51,89 @@ h1 {
   color: #c4314b;
 }
 
-mat-form-field,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: #3d4d5c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.field input {
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d5dee8;
+  border-radius: 10px;
+  background: #eef2f6;
+  color: #000;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.field input:focus {
+  border-color: #0f6cbd;
+  background: #fff;
+  outline: 3px solid rgba(15, 108, 189, 0.16);
+}
+
+.field small {
+  color: #a52640;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-right: 42px;
+}
+
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5c6b7a;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.submit,
 button[type='submit'],
 a.back {
   width: 100%;
 }
 
-button[type='submit'] {
+button[type='submit'],
+.submit {
+  height: 44px;
   margin-top: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: #0f6cbd;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button[type='submit']:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 a.quiet,

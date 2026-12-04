@@ -7,11 +7,6 @@ const EXPECTED_TABLES = [
   'amortissements_biens',
   'biens_documents',
   'biens_immos',
-  'campagnes_agents',
-  'campagnes_documents',
-  'campagnes_inventaire',
-  'campagnes_inventaire_lignes',
-  'campagnes_perimetres',
   'categorie_biens',
   'centres_couts',
   'codes_barres',
@@ -20,9 +15,9 @@ const EXPECTED_TABLES = [
   'famille_biens',
   'fournisseurs',
   'import_jobs',
+  'inventaires',
   'jetons_reinitialisation',
   'journal_audit_biens',
-  'localisations',
   'parametres',
   'permissions',
   'refresh_tokens',
@@ -47,8 +42,7 @@ const SOFT_DELETE_UNIQUE_INDEXES = [
   'uq_roles_code',
   'uq_permissions_code',
   'uq_sites_code',
-  'uq_localisations_site_id_code',
-  'uq_zones_localisation_id_code',
+  'uq_zones_site_id_code',
   'uq_emplacements_zone_id_code',
   'uq_services_code',
   'uq_centres_couts_code',
@@ -59,7 +53,6 @@ const SOFT_DELETE_UNIQUE_INDEXES = [
   'uq_biens_immos_code_bien',
   'uq_documents_nom_stockage',
   'uq_transferts_biens_reference',
-  'uq_campagnes_inventaire_code',
   'uq_amortissements_biens_bien_id_exercice',
   'uq_parametres_cle',
 ];
@@ -167,32 +160,24 @@ describe('Migrations (e2e)', () => {
         'SyncSystemRolesMatrix1795602000000',
         'UniqueAssetSerial1795603000000',
         'InventoryGapTracking1795604000000',
+        'SimplifyInventoryAndPlaces1795605000000',
       ]);
     });
 
-    it('ajoute le suivi de validation et d’application des écarts d’inventaire', async () => {
-      expect(await columnNames('campagnes_inventaire_lignes')).toEqual(
+    it('remplace les campagnes par la table inventaires', async () => {
+      expect(await tableNames()).not.toContain('campagnes_inventaire');
+      expect(await tableNames()).not.toContain('localisations');
+      expect(await columnNames('inventaires')).toEqual(
         expect.arrayContaining([
-          'ecart_valide_par',
-          'ecart_valide_le',
-          'ecart_applique_par',
-          'ecart_applique_le',
+          'bien_id',
+          'utilisateur_id',
+          'etat_constate',
+          'emplacement_constate_id',
+          'constate_le',
         ]),
       );
-      expect(
-        await indexDefinition(
-          'idx_campagnes_inventaire_lignes_ecart_applique_par',
-        ),
-      ).toBeDefined();
-      expect(
-        await scalar<number>(
-          `SELECT count(*)::int FROM pg_constraint
-           WHERE conname IN (
-             'fk_campagnes_inventaire_lignes_ecart_valide_par',
-             'fk_campagnes_inventaire_lignes_ecart_applique_par'
-           ) AND confdeltype = 'r'`,
-        ),
-      ).toBe(2);
+      expect(await columnNames('zones')).toContain('site_id');
+      expect(await columnNames('zones')).not.toContain('localisation_id');
     });
 
     it('aligne les colonnes de sécurité sur la spécification (§4.1)', async () => {
@@ -216,8 +201,8 @@ describe('Migrations (e2e)', () => {
       );
     });
 
-    it('crée exactement les 35 tables attendues', async () => {
-      expect(await tableCount()).toBe(35);
+    it('crée exactement les 30 tables attendues', async () => {
+      expect(await tableCount()).toBe(30);
       expect(await tableNames()).toEqual(EXPECTED_TABLES);
     });
 
@@ -465,6 +450,18 @@ describe('Migrations (e2e)', () => {
   });
 
   describe('revert', () => {
+    it('rétablit les localisations et les campagnes', async () => {
+      await dataSource.undoLastMigration({ transaction: 'each' });
+      expect(await tableNames()).toContain('localisations');
+      expect(await tableNames()).toContain('campagnes_inventaire');
+      expect(await tableNames()).not.toContain('inventaires');
+      expect(await columnNames('zones')).toContain('localisation_id');
+      expect(await columnNames('zones')).not.toContain('site_id');
+      expect(await columnNames('campagnes_inventaire_lignes')).toContain(
+        'ecart_applique_le',
+      );
+    });
+
     it('annule le suivi des écarts d’inventaire', async () => {
       await dataSource.undoLastMigration({ transaction: 'each' });
       expect(await columnNames('campagnes_inventaire_lignes')).not.toContain(
@@ -542,7 +539,7 @@ describe('Migrations (e2e)', () => {
   describe('second run', () => {
     beforeAll(async () => {
       const executed = await dataSource.runMigrations({ transaction: 'each' });
-      expect(executed).toHaveLength(7);
+      expect(executed).toHaveLength(8);
     });
 
     it('recrée le schéma à l’identique', async () => {

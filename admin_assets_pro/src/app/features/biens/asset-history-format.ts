@@ -64,8 +64,8 @@ export function describeHistory(line: AssetHistoryLine): string[] {
   if (line.transfert) {
     return [`Transfert ${line.transfert.reference}`];
   }
-  if (line.campagne) {
-    return [`Campagne d’inventaire ${line.campagne.code}`];
+  if (line.action === 'INVENTAIRE' && line.referenceExterne && !line.champsModifies?.length) {
+    return ['Constat d’inventaire, sans changement de la fiche.'];
   }
   if (line.action === 'CREATION') {
     return ['Bien créé.'];

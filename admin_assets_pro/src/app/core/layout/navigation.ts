@@ -38,6 +38,13 @@ export const NAVIGATION: NavGroup[] = [
         delivered: true,
       },
       {
+        label: 'Codes-barres',
+        icon: 'qr_code_scanner',
+        route: '/codes-barres',
+        permissions: ['codes-barres:read'],
+        delivered: true,
+      },
+      {
         label: 'Import / export',
         icon: 'upload_file',
         route: '/imports',
@@ -60,7 +67,7 @@ export const NAVIGATION: NavGroup[] = [
         label: 'Inventaires',
         icon: 'fact_check',
         route: '/inventaires',
-        permissions: ['campagnes-inventaire:read'],
+        permissions: ['inventaires:read'],
         delivered: true,
       },
     ],
@@ -85,13 +92,6 @@ export const NAVIGATION: NavGroup[] = [
         icon: 'location_city',
         route: '/referentiels/sites',
         permissions: ['sites:read'],
-        delivered: true,
-      },
-      {
-        label: 'Localisations',
-        icon: 'apartment',
-        route: '/referentiels/localisations',
-        permissions: ['localisations:read'],
         delivered: true,
       },
       {

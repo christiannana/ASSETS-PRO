@@ -1,6 +1,5 @@
 export type UsageResource =
   | 'site'
-  | 'localisation'
   | 'zone'
   | 'emplacement'
   | 'famille'
@@ -30,7 +29,7 @@ const QUERIES: Record<UsageResource, UsageQuery> = {
   site: {
     sql: `
       SELECT
-        (SELECT count(*)::int FROM localisations WHERE site_id = $1 AND ${ALIVE}) AS localisations,
+        (SELECT count(*)::int FROM zones WHERE site_id = $1 AND ${ALIVE}) AS zones,
         (SELECT count(*)::int FROM users_sites us
            INNER JOIN users u ON u.id = us.user_id
            WHERE us.site_id = $1 AND u.deleted_at IS NULL) AS users,
@@ -38,19 +37,14 @@ const QUERIES: Record<UsageResource, UsageQuery> = {
         (SELECT count(*)::int FROM biens_immos b
            INNER JOIN emplacements e ON e.id = b.emplacement_id
            INNER JOIN zones z ON z.id = e.zone_id
-           INNER JOIN localisations l ON l.id = z.localisation_id
-           WHERE l.site_id = $1 AND b.deleted_at IS NULL) AS biens_immos
+           WHERE z.site_id = $1 AND b.deleted_at IS NULL) AS biens_immos
     `,
     columns: [
-      { alias: 'localisations', table: 'localisations' },
+      { alias: 'zones', table: 'zones' },
       { alias: 'users', table: 'users' },
       { alias: 'services', table: 'services' },
       { alias: 'biens_immos', table: 'biens_immos' },
     ],
-  },
-  localisation: {
-    sql: `SELECT (SELECT count(*)::int FROM zones WHERE localisation_id = $1 AND ${ALIVE}) AS zones`,
-    columns: [{ alias: 'zones', table: 'zones' }],
   },
   zone: {
     sql: `SELECT (SELECT count(*)::int FROM emplacements WHERE zone_id = $1 AND ${ALIVE}) AS emplacements`,

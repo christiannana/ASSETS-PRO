@@ -39,7 +39,6 @@ const transfer = (statut: TransferStatus): Transfer => ({
   serviceDestination: ref('sv1'),
   emplacementDestination: {
     site: ref('s1'),
-    localisation: ref('l1'),
     zone: ref('z1'),
     emplacement: ref('e1'),
   },

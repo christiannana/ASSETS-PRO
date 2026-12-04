@@ -39,6 +39,86 @@
     }
   </nav>
 
+  <div class="sidebar-tools">
+    @if (session.has('biens:read')) {
+      <app-scan-box />
+    }
+    @if (site.multiple()) {
+      <label class="site-picker">
+        <span>Site de travail</span>
+        <select
+          aria-label="Site de travail"
+          [value]="site.siteId() ?? allSites"
+          (change)="selectSite(selectValue($event))"
+        >
+          <option [value]="allSites">Tous mes sites</option>
+          @for (item of site.sites(); track item.id) {
+            <option [value]="item.id">{{ item.nom }}</option>
+          }
+        </select>
+      </label>
+    } @else if (site.single(); as only) {
+      <p class="site-single" [title]="only.nom">
+        <app-icon name="location_on" />
+        <span>{{ only.nom }}</span>
+      </p>
+    }
+  </div>
+
+  <div class="account">
+    @if (session.me()) {
+      <div class="account-id">
+        <span class="avatar" [attr.title]="collapsed() ? fullName() : null">{{ initials() }}</span>
+        @if (!collapsed()) {
+          <span class="identity">
+            <span class="name">{{ fullName() }}</span>
+            @if (mainRole()) {
+              <span class="role">{{ mainRole() }}</span>
+            }
+          </span>
+        }
+      </div>
+      <a
+        class="account-action"
+        routerLink="/compte/mot-de-passe"
+        [attr.aria-label]="collapsed() ? 'Mot de passe' : null"
+        [attr.title]="collapsed() ? 'Mot de passe' : null"
+        (click)="closeMobile()"
+      >
+        <app-icon name="lock" />
+        @if (!collapsed()) {
+          <span>Mot de passe</span>
+        }
+      </a>
+      <button
+        type="button"
+        class="account-action"
+        [attr.aria-label]="collapsed() ? 'Se déconnecter' : null"
+        [attr.title]="collapsed() ? 'Se déconnecter' : null"
+        (click)="logout()"
+      >
+        <app-icon name="logout" />
+        @if (!collapsed()) {
+          <span>Se déconnecter</span>
+        }
+      </button>
+    } @else if (session.authenticated()) {
+      <button type="button" class="account-action" (click)="logout()">
+        <app-icon name="logout" />
+        @if (!collapsed()) {
+          <span>Se déconnecter</span>
+        }
+      </button>
+    } @else {
+      <a class="account-action" routerLink="/connexion" (click)="closeMobile()">
+        <app-icon name="lock" />
+        @if (!collapsed()) {
+          <span>Se connecter</span>
+        }
+      </a>
+    }
+  </div>
+
   <button
     mat-icon-button
     type="button"
@@ -53,74 +133,16 @@
 </aside>
 
 <div class="workspace">
-  <header class="topbar">
-    <button
-      mat-icon-button
-      type="button"
-      class="menu-button"
-      matTooltip="Ouvrir le menu"
-      aria-label="Ouvrir le menu"
-      (click)="toggleMobile()"
-    >
-      <app-icon name="menu" />
-    </button>
-
-    @if (session.has('biens:read')) {
-      <app-scan-box />
-    }
-
-    <div class="topbar-end">
-      @if (site.multiple()) {
-        <mat-form-field class="site-select" appearance="outline" subscriptSizing="dynamic">
-          <mat-select
-            aria-label="Site de travail"
-            [value]="site.siteId() ?? allSites"
-            (valueChange)="selectSite($event)"
-          >
-            <mat-option [value]="allSites">Tous mes sites</mat-option>
-            @for (item of site.sites(); track item.id) {
-              <mat-option [value]="item.id">{{ item.nom }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      } @else if (site.single(); as only) {
-        <span class="site-text" matTooltip="Votre site de rattachement">
-          <app-icon name="location_on" />
-          {{ only.nom }}
-        </span>
-      }
-
-      @if (session.me()) {
-        <button
-          type="button"
-          class="account"
-          [matMenuTriggerFor]="accountMenu"
-          aria-label="Menu du compte"
-        >
-          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-          <span class="identity">
-            <span class="name">{{ fullName() }}</span>
-            <span class="role">{{ mainRole() }}</span>
-          </span>
-          <app-icon name="expand_more" />
-        </button>
-        <mat-menu #accountMenu="matMenu" xPosition="before">
-          <a mat-menu-item routerLink="/compte/mot-de-passe">
-            <app-icon name="lock" />
-            <span>Mot de passe</span>
-          </a>
-          <button mat-menu-item type="button" (click)="logout()">
-            <app-icon name="logout" />
-            <span>Se déconnecter</span>
-          </button>
-        </mat-menu>
-      } @else if (session.authenticated()) {
-        <button type="button" class="signin" (click)="logout()">Se déconnecter</button>
-      } @else {
-        <a class="signin" routerLink="/connexion">Se connecter</a>
-      }
-    </div>
-  </header>
+  <button
+    mat-icon-button
+    type="button"
+    class="menu-button"
+    matTooltip="Ouvrir le menu"
+    aria-label="Ouvrir le menu"
+    (click)="toggleMobile()"
+  >
+    <app-icon name="menu" />
+  </button>
   <main class="content">
     <app-breadcrumb />
     <router-outlet />

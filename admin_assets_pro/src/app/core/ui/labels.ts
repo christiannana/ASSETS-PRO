@@ -18,12 +18,6 @@ export const ASSET_STATUS: Record<AssetStatus, StatusLabel> = {
   VOLE: { label: 'Volé', tone: 'danger' },
 };
 
-export const LOCATION_TYPE: Record<string, StatusLabel> = {
-  BATIMENT: { label: 'Bâtiment', tone: 'neutral' },
-  ETAGE: { label: 'Étage', tone: 'neutral' },
-  AUTRE: { label: 'Autre', tone: 'neutral' },
-};
-
 export const PLACE_TYPE: Record<string, StatusLabel> = {
   BUREAU: { label: 'Bureau', tone: 'neutral' },
   SALLE: { label: 'Salle', tone: 'neutral' },

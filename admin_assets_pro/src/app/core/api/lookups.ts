@@ -5,7 +5,6 @@ import { Page } from './models/page';
 
 export type LookupResource =
   | 'sites'
-  | 'localisations'
   | 'zones'
   | 'services'
   | 'centres-couts'
@@ -31,7 +30,6 @@ const codeAnd = (field: string) => (item: Record<string, unknown>): string => {
 
 const DEFINITIONS: Record<LookupResource, LookupDefinition> = {
   sites: { path: '/sites', label: codeAnd('nom') },
-  localisations: { path: '/localisations', label: codeAnd('nom') },
   zones: { path: '/zones', label: codeAnd('nom') },
   services: { path: '/services', label: codeAnd('nom') },
   'centres-couts': { path: '/centres-couts', label: codeAnd('libelle') },

@@ -6,7 +6,6 @@ export interface Labelled {
 
 export interface PlaceLike {
   site: Labelled;
-  localisation: Labelled;
   zone: Labelled;
   emplacement: Labelled;
 }
@@ -49,7 +48,7 @@ export function person(value: PersonLike | null): string | null {
 /** `SITE / LOCALISATION / ZONE / EMPLACEMENT` (codes). */
 export function placePath(value: PlaceLike | null): string | null {
   return value
-    ? [value.site, value.localisation, value.zone, value.emplacement]
+    ? [value.site, value.zone, value.emplacement]
         .map((part) => text(part.code) ?? '')
         .join(' / ')
     : null;

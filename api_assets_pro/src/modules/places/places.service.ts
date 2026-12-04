@@ -48,18 +48,12 @@ export class PlacesService {
     const qb = this.places
       .createQueryBuilder('emplacement')
       .innerJoin('emplacement.zone', 'zone')
-      .innerJoin('zone.localisation', 'localisation')
+      .innerJoin('zone.site', 'site')
       .andWhere('zone.deletedAt IS NULL')
-      .andWhere('localisation.deletedAt IS NULL');
-    applySiteScope(qb, scope, 'localisation.siteId');
+      .andWhere('site.deletedAt IS NULL');
+    applySiteScope(qb, scope, 'zone.siteId');
     applyEquals(qb, 'emplacement.zoneId', 'zoneId', query.zoneId);
-    applyEquals(
-      qb,
-      'zone.localisationId',
-      'localisationId',
-      query.localisationId,
-    );
-    applyEquals(qb, 'localisation.siteId', 'siteId', query.siteId);
+    applyEquals(qb, 'zone.siteId', 'siteId', query.siteId);
     applyEquals(qb, 'emplacement.type', 'type', query.type);
     applySearch(qb, 'emplacement', ['code', 'nom'], query.search);
     return paginateQuery(
@@ -166,11 +160,11 @@ export class PlacesService {
     const qb = this.places
       .createQueryBuilder('emplacement')
       .innerJoin('emplacement.zone', 'zone')
-      .innerJoin('zone.localisation', 'localisation')
+      .innerJoin('zone.site', 'site')
       .where('emplacement.id = :id', { id })
       .andWhere('zone.deletedAt IS NULL')
-      .andWhere('localisation.deletedAt IS NULL');
-    applySiteScope(qb, scope, 'localisation.siteId');
+      .andWhere('site.deletedAt IS NULL');
+    applySiteScope(qb, scope, 'zone.siteId');
     const place = await qb.getOne();
     if (!place) {
       throw notFound('Emplacement introuvable.');
@@ -193,11 +187,10 @@ export class PlacesService {
     activeOnly: boolean,
   ): Promise<string | null> {
     const [row] = await this.places.manager.query<{ siteId: string }[]>(
-      `SELECT l.site_id AS "siteId"
+      `SELECT z.site_id AS "siteId"
        FROM zones z
-       INNER JOIN localisations l ON l.id = z.localisation_id
        WHERE z.id = $1
-         ${activeOnly ? 'AND z.deleted_at IS NULL AND l.deleted_at IS NULL' : ''}`,
+         ${activeOnly ? 'AND z.deleted_at IS NULL' : ''}`,
       [zoneId],
     );
     return row?.siteId ?? null;

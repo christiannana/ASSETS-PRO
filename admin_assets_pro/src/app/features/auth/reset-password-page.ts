@@ -3,16 +3,13 @@ import { NgOptimizedImage } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormField, form, required } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatButton } from '@angular/material/button';
-import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { passwordPolicyError } from './password-policy';
 
 @Component({
   selector: 'app-reset-password-page',
-  imports: [NgOptimizedImage, RouterLink, FormField, MatButton, MatFormField, MatLabel, MatError, MatInput],
+  imports: [NgOptimizedImage, RouterLink, FormField],
   templateUrl: './reset-password-page.html',
   styleUrl: './auth-card.css',
 })

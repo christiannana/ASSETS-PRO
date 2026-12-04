@@ -17,7 +17,6 @@ function minimalRow(index: number): (string | number | Date)[] {
   values[HEADERS.indexOf('designation')] = `Bien ${index}`;
   values[HEADERS.indexOf('categorie')] = 'INFO';
   values[HEADERS.indexOf('site')] = 'SIEGE';
-  values[HEADERS.indexOf('localisation')] = 'BAT-A';
   values[HEADERS.indexOf('zone')] = 'ETAGE-1';
   values[HEADERS.indexOf('emplacement')] = 'BUREAU-12';
   values[HEADERS.indexOf('date_acquisition')] = new Date(
@@ -145,7 +144,18 @@ describe('readBiensFile', () => {
     );
   });
 
-  it('accepte exactement 10 000 lignes et refuse la 10 001e', async () => {
+  it('refuse un classeur de plus de deux feuilles', async () => {
+    await expectFailure(
+      await workbookBuffer((workbook) => {
+        workbook.addWorksheet('Biens').addRow(HEADERS);
+        workbook.addWorksheet('Instructions');
+        workbook.addWorksheet('Autre');
+      }),
+      'TROP_DE_FEUILLES',
+    );
+  });
+
+  it('accepte exactement 2 500 lignes et refuse la 2 501e', async () => {
     const build = (count: number) =>
       workbookBuffer((workbook) => {
         const sheet = workbook.addWorksheet('Biens');
@@ -160,7 +170,7 @@ describe('readBiensFile', () => {
     await expectFailure(
       await build(MAX_IMPORT_ROWS + 1),
       'TROP_DE_LIGNES',
-      /10.000/,
+      /2.500/,
     );
   }, 60_000);
 });

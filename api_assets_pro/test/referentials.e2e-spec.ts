@@ -68,21 +68,12 @@ describe('Référentiels (e2e)', () => {
       .send({ code: 'DLA02', nom: 'Doublon' })
       .expect(409);
 
-    const localisation = await http(harness.app, admin.accessToken)
-      .post(`${API}/localisations`)
-      .send({
-        code: 'BAT01',
-        nom: 'Bâtiment A',
-        type: 'BATIMENT',
-        siteId: site.body.id,
-      })
-      .expect(201);
     const zone = await http(harness.app, admin.accessToken)
       .post(`${API}/zones`)
       .send({
         code: 'ZN01',
         nom: 'Accueil',
-        localisationId: localisation.body.id,
+        siteId: site.body.id,
       })
       .expect(201);
     const place = await http(harness.app, admin.accessToken)
@@ -102,7 +93,7 @@ describe('Référentiels (e2e)', () => {
     expect(blocked.body.details.code).toBe('RESSOURCE_UTILISEE');
     expect(blocked.body.details.dependances).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ table: 'localisations', nombre: 1 }),
+        expect.objectContaining({ table: 'zones', nombre: 1 }),
       ]),
     );
 
@@ -133,7 +124,7 @@ describe('Référentiels (e2e)', () => {
       .delete(`${API}/zones/${zone.body.id as string}`)
       .expect(204);
     await http(harness.app, admin.accessToken)
-      .delete(`${API}/localisations/${localisation.body.id as string}`)
+      .delete(`${API}/sites/${site.body.id as string}`)
       .expect(204);
     const restoredZone = await http(harness.app, admin.accessToken)
       .post(`${API}/zones/${zone.body.id as string}/restore`)
@@ -199,21 +190,17 @@ describe('Référentiels (e2e)', () => {
       .expect(200);
   });
 
-  it('renvoie l’arborescence en trois requêtes', async () => {
+  it('renvoie l’arborescence en deux requêtes', async () => {
     const site = await http(harness.app, admin.accessToken)
       .post(`${API}/sites`)
       .send({ code: 'ARB01', nom: 'Arbre' })
-      .expect(201);
-    const localisation = await http(harness.app, admin.accessToken)
-      .post(`${API}/localisations`)
-      .send({ code: 'BAT', nom: 'Bâtiment', siteId: site.body.id })
       .expect(201);
     const zone = await http(harness.app, admin.accessToken)
       .post(`${API}/zones`)
       .send({
         code: 'Z',
         nom: 'Zone',
-        localisationId: localisation.body.id,
+        siteId: site.body.id,
       })
       .expect(201);
     await http(harness.app, admin.accessToken)
@@ -230,12 +217,11 @@ describe('Référentiels (e2e)', () => {
     harness.dataSource.logger = previous;
 
     expect(queries.filter((sql) => sql.includes('arborescence-'))).toHaveLength(
-      3,
+      2,
     );
     expect(tree.body.nombreEnfants).toBe(1);
-    expect(tree.body.localisations[0].nombreEnfants).toBe(1);
-    expect(tree.body.localisations[0].zones[0].emplacements[0].code).toBe('P');
-    expect(tree.body.localisations[0].zones[0].nombreEnfants).toBe(1);
+    expect(tree.body.zones[0].emplacements[0].code).toBe('P');
+    expect(tree.body.zones[0].nombreEnfants).toBe(1);
   });
 
   it('refuse un cycle de services et un déplacement de bien', async () => {
@@ -257,17 +243,13 @@ describe('Référentiels (e2e)', () => {
       .post(`${API}/sites`)
       .send({ code: 'MOV01', nom: 'Mouvement' })
       .expect(201);
-    const localisation = await http(harness.app, admin.accessToken)
-      .post(`${API}/localisations`)
-      .send({ code: 'L', nom: 'Lieu', siteId: site.body.id })
-      .expect(201);
     const origin = await http(harness.app, admin.accessToken)
       .post(`${API}/zones`)
-      .send({ code: 'A', nom: 'A', localisationId: localisation.body.id })
+      .send({ code: 'A', nom: 'A', siteId: site.body.id })
       .expect(201);
     const target = await http(harness.app, admin.accessToken)
       .post(`${API}/zones`)
-      .send({ code: 'B', nom: 'B', localisationId: localisation.body.id })
+      .send({ code: 'B', nom: 'B', siteId: site.body.id })
       .expect(201);
     const place = await http(harness.app, admin.accessToken)
       .post(`${API}/emplacements`)

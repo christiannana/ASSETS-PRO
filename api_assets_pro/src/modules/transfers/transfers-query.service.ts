@@ -24,14 +24,14 @@ const HEADER_COLUMNS = `
   sd.id AS "serviceDestinationId", sd.code AS "serviceDestinationCode", sd.nom AS "serviceDestinationNom",
   dem.id AS "demandeurId", dem.nom AS "demandeurNom", dem.prenom AS "demandeurPrenom",
   val.id AS "valideurId", val.nom AS "valideurNom", val.prenom AS "valideurPrenom",
-  ${placeColumns('dest', 'de', 'dz', 'dl', 'ds')}`;
+  ${placeColumns('dest', 'de', 'dz', 'ds')}`;
 
 const HEADER_JOINS = `
   LEFT JOIN services ss ON ss.id = t.service_source_id
   LEFT JOIN services sd ON sd.id = t.service_destination_id
   LEFT JOIN users dem ON dem.id = t.demandeur_id
   LEFT JOIN users val ON val.id = t.valideur_id
-  ${placeJoins('t.emplacement_destination_id', 'de', 'dz', 'dl', 'ds')}`;
+  ${placeJoins('t.emplacement_destination_id', 'de', 'dz', 'ds')}`;
 
 const SORT_COLUMNS: Record<string, string> = {
   reference: 't.reference',
@@ -120,12 +120,12 @@ export class TransfersQueryService {
               ssv.id AS "serviceSourceId", ssv.code AS "serviceSourceCode", ssv.nom AS "serviceSourceNom",
               usr.id AS "responsableSourceId", usr.nom AS "responsableSourceNom",
               usr.prenom AS "responsableSourcePrenom",
-              ${placeColumns('src', 'se', 'sz', 'sl', 'ssi')}
+              ${placeColumns('src', 'se', 'sz', 'ssi')}
        FROM transferts_biens_lignes tl
        INNER JOIN biens_immos b ON b.id = tl.bien_id
        LEFT JOIN services ssv ON ssv.id = tl.service_source_id
        LEFT JOIN users usr ON usr.id = tl.responsable_source_id
-       ${placeJoins('tl.emplacement_source_id', 'se', 'sz', 'sl', 'ssi')}
+       ${placeJoins('tl.emplacement_source_id', 'se', 'sz', 'ssi')}
        WHERE tl.transfert_id = $1
        ORDER BY b.code_bien`,
       [id],
@@ -230,14 +230,12 @@ export class TransfersQueryService {
         EXISTS (
           SELECT 1 FROM emplacements fe
           INNER JOIN zones fz ON fz.id = fe.zone_id
-          INNER JOIN localisations fl ON fl.id = fz.localisation_id
-          WHERE fe.id = t.emplacement_destination_id AND fl.site_id = ${p}
+          WHERE fe.id = t.emplacement_destination_id AND fz.site_id = ${p}
         ) OR EXISTS (
           SELECT 1 FROM transferts_biens_lignes fsl
           INNER JOIN emplacements fse ON fse.id = fsl.emplacement_source_id
           INNER JOIN zones fsz ON fsz.id = fse.zone_id
-          INNER JOIN localisations fsloc ON fsloc.id = fsz.localisation_id
-          WHERE fsl.transfert_id = t.id AND fsloc.site_id = ${p}
+          WHERE fsl.transfert_id = t.id AND fsz.site_id = ${p}
         )
       )`);
     }

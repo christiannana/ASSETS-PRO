@@ -1,0 +1,61 @@
+<section class="dialog" role="dialog" aria-labelledby="import-titre">
+  <header>
+    <div>
+      <h1 id="import-titre">Importer les biens</h1>
+      <p>Les biens du fichier sont créés sans code-barres.</p>
+    </div>
+    <button class="close" type="button" aria-label="Fermer" [disabled]="busy()" (click)="cancel()">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  <div class="body">
+    <ul class="rules">
+      <li>Classeur Excel <strong>.xlsx</strong>, deux feuilles au plus.</li>
+      <li>Poids maximal de <strong>5 Mo</strong>.</li>
+      <li><strong>2 500</strong> lignes de données au plus, en-tête non compris.</li>
+    </ul>
+
+    <label
+      class="drop"
+      [class.is-over]="dragging()"
+      [class.has-file]="file()"
+      (dragover)="onDrag($event)"
+      (dragleave)="onLeave($event)"
+      (drop)="onDrop($event)"
+    >
+      <app-icon name="upload" />
+      @if (file(); as chosen) {
+        <strong>{{ chosen.name }}</strong>
+        <span>Déposez un autre fichier pour le remplacer.</span>
+      } @else {
+        <strong>Glissez le fichier ici</strong>
+        <span>ou cliquez pour le choisir</span>
+      }
+      <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" [disabled]="busy()" (change)="onPick($event)" />
+    </label>
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+    @if (rowErrors().length > 0) {
+      <ul class="issues">
+        @for (issue of rowErrors(); track $index) {
+          <li>Ligne {{ issue.ligne }} · {{ issue.colonne }} — {{ issue.message }}</li>
+        }
+      </ul>
+    }
+  </div>
+
+  <footer>
+    <button class="link" type="button" [disabled]="downloading()" (click)="downloadTemplate()">
+      {{ downloading() ? 'Téléchargement…' : 'Télécharger le modèle' }}
+    </button>
+    <div class="actions">
+      <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+      <button class="btn btn-primary" type="button" [disabled]="!file() || busy()" (click)="submit()">
+        {{ busy() ? 'Import…' : 'Importer' }}
+      </button>
+    </div>
+  </footer>
+</section>

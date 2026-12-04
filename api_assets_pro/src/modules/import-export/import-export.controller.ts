@@ -22,6 +22,7 @@ import { DepreciationExportQueryDto } from './dto/export-query.dto';
 import { DepreciationExportService } from './export/amortissements-export.service';
 import { BiensExportService } from './export/biens-export.service';
 import { TransfersExportService } from './export/transfers-export.service';
+import { MAX_IMPORT_BYTES } from './import/biens-columns';
 import { BiensImportService } from './import/biens-import.service';
 import { BiensTemplateService } from './import/biens-template.service';
 import { ImportJobsService } from './import/import-jobs.service';
@@ -57,7 +58,7 @@ export class ImportExportController {
   @Post('biens/importer')
   @RequirePermissions('import-export:importer')
   @UseInterceptors(
-    FileInterceptor('fichier', { limits: { fileSize: 100 * 1024 * 1024 } }),
+    FileInterceptor('fichier', { limits: { fileSize: MAX_IMPORT_BYTES } }),
   )
   importAssets(
     @UploadedFile() file: { originalname: string; buffer: Buffer } | undefined,

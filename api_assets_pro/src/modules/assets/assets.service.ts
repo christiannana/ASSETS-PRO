@@ -139,6 +139,7 @@ export class AssetsService {
         codeBien,
         designation: dto.designation,
         description: dto.description ?? null,
+        urlPhoto: dto.urlPhoto ?? null,
         categorieId: dto.categorieId,
         emplacementId: dto.emplacementId,
         serviceId: dto.serviceId ?? null,
@@ -215,15 +216,17 @@ export class AssetsService {
       `/* biens-liste */
        SELECT b.id, b.code_bien AS "codeBien", b.designation, b.statut, b.etat,
               b.valeur_acquisition AS "valeurAcquisition", b.devise,
+              b.created_at AS "createdAt",
+              cr.id AS "createurId", cr.prenom AS "createurPrenom", cr.nom AS "createurNom",
               c.id AS "categorieId", c.libelle AS "categorieLibelle",
               f.id AS "familleId", f.libelle AS "familleLibelle", f.nature,
               s.id AS "siteId", s.code AS "siteCode", s.nom AS "siteNom",
-              l.id AS "localisationId", l.code AS "localisationCode", l.nom AS "localisationNom",
               z.id AS "zoneId", z.code AS "zoneCode", z.nom AS "zoneNom",
               e.id AS "emplacementId", e.code AS "emplacementCode", e.nom AS "emplacementNom",
               sv.id AS "serviceId", sv.code AS "serviceCode", sv.nom AS "serviceNom",
               cb.valeur AS "codeBarre", cb.type AS "codeBarreType"
        ${FROM}
+       LEFT JOIN users cr ON cr.id = b.created_by
        WHERE ${sqlWhere}
        ORDER BY ${column} ${dir}
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -286,6 +289,7 @@ export class AssetsService {
       const next = { ...current };
       if (dto.designation !== undefined) next.designation = dto.designation;
       if (dto.description !== undefined) next.description = dto.description;
+      if (dto.urlPhoto !== undefined) next.urlPhoto = dto.urlPhoto;
       if (dto.etat !== undefined) next.etat = dto.etat;
       if (dto.statut !== undefined) {
         if (!patchStatusAllowed(current.statut, dto.statut)) {
@@ -459,19 +463,37 @@ export class AssetsService {
       const current = await this.visibleEntity(manager, id, actor);
       const [usage] = await manager.query<Record<string, number>[]>(
         `SELECT
-           (SELECT count(*)::int FROM biens_immos WHERE bien_parent_id = $1 AND deleted_at IS NULL) AS biens_immos,
-           (SELECT count(*)::int FROM transferts_biens_lignes WHERE bien_id = $1) AS transferts_biens_lignes,
-           (SELECT count(*)::int FROM campagnes_inventaire_lignes WHERE bien_id = $1) AS campagnes_inventaire_lignes,
-           (SELECT count(*)::int FROM amortissements_biens WHERE bien_id = $1 AND deleted_at IS NULL) AS amortissements_biens`,
+           (SELECT count(*)::int FROM codes_barres WHERE bien_id = $1 AND deleted_at IS NULL) AS codes_barres,
+           (SELECT count(*)::int FROM biens_immos WHERE bien_parent_id = $1 AND deleted_at IS NULL) AS enfants,
+           (SELECT count(*)::int FROM transferts_biens_lignes WHERE bien_id = $1) AS transferts,
+           (SELECT count(*)::int FROM inventaires WHERE bien_id = $1) AS inventaires,
+           (SELECT count(*)::int FROM amortissements_biens WHERE bien_id = $1 AND deleted_at IS NULL) AS amortissements,
+           (SELECT count(*)::int FROM biens_documents bd
+              INNER JOIN documents d ON d.id = bd.document_id AND d.deleted_at IS NULL
+              WHERE bd.bien_id = $1) AS documents`,
         [id],
       );
-      const dependances = Object.entries(usage ?? {})
-        .filter(([, nombre]) => Number(nombre) > 0)
-        .map(([table, nombre]) => ({ table, nombre: Number(nombre) }));
+      if (Number(usage?.codes_barres) > 0) {
+        throw conflict(
+          'CODE_BARRE_EXISTANT',
+          'Ce bien a déjà un code-barres : passez par la sortie pour le retirer du patrimoine.',
+          { dependances: [{ table: 'codes_barres', nombre: Number(usage?.codes_barres) }] },
+        );
+      }
+      const reasons: Record<string, string> = {
+        enfants: 'un bien rattaché',
+        transferts: 'un transfert',
+        inventaires: 'un inventaire',
+        amortissements: 'un amortissement',
+        documents: 'un document',
+      };
+      const dependances = Object.entries(reasons)
+        .filter(([key]) => Number(usage?.[key]) > 0)
+        .map(([table]) => ({ table, nombre: Number(usage?.[table]) }));
       if (dependances.length > 0) {
         throw conflict(
           'RESSOURCE_UTILISEE',
-          'Impossible de supprimer ce bien : utilisez la sortie.',
+          `Impossible de supprimer ce bien : il a ${dependances.map((item) => reasons[item.table]).join(', ')}.`,
           { dependances },
         );
       }
@@ -701,6 +723,12 @@ export class AssetsService {
         params.push(dto.bienIds);
         where.push(`b.id = ANY($${params.length}::uuid[])`);
       }
+      const capped = dto.limite != null && !dto.bienIds?.length;
+      if (capped) {
+        where.push('cb.id IS NULL');
+        where.push(`b.statut NOT IN ('CEDE', 'MIS_AU_REBUT', 'PERDU', 'VOLE')`);
+      }
+      params.push(capped ? dto.limite : 1001);
       const rows = await manager.query<
         { id: string; codeBien: string; aCode: boolean | string }[]
       >(
@@ -708,10 +736,10 @@ export class AssetsService {
          ${FROM}
          WHERE ${where.join(' AND ')} ${scopeClause}
          ORDER BY b.code_bien
-         LIMIT 1001`,
+         LIMIT $${params.length}`,
         params,
       );
-      if (rows.length > 1000) {
+      if (!capped && rows.length > 1000) {
         throw unprocessable('Le lot est limité à 1000 biens.');
       }
       const found = new Set(rows.map((row) => row.id));
@@ -779,10 +807,9 @@ export class AssetsService {
     );
     const labels = await this.resolveForeignLabels(rows);
     const transfers = await this.resolveTransferReferences(rows);
-    const campaigns = await this.resolveCampaignReferences(rows);
     const total = count?.total ?? 0;
     return {
-      data: rows.map((row) => toHistoryLine(row, labels, transfers, campaigns)),
+      data: rows.map((row) => toHistoryLine(row, labels, transfers)),
       meta: {
         total,
         page,
@@ -876,8 +903,7 @@ export class AssetsService {
       `SELECT s.id AS "siteId", s.code AS "siteCode"
        FROM emplacements e
        INNER JOIN zones z ON z.id = e.zone_id AND z.deleted_at IS NULL
-       INNER JOIN localisations l ON l.id = z.localisation_id AND l.deleted_at IS NULL
-       INNER JOIN sites s ON s.id = l.site_id AND s.deleted_at IS NULL
+       INNER JOIN sites s ON s.id = z.site_id AND s.deleted_at IS NULL
        WHERE e.id = $1 AND e.deleted_at IS NULL`,
       [emplacementId],
     );
@@ -1156,6 +1182,7 @@ export class AssetsService {
       {
         designation: asset.designation,
         description: asset.description,
+        urlPhoto: asset.urlPhoto,
         categorieId: asset.categorieId,
         emplacementId: asset.emplacementId,
         serviceId: asset.serviceId,
@@ -1264,6 +1291,7 @@ export class AssetsService {
       codeBien: row.code_bien,
       designation: row.designation,
       description: row.description,
+      urlPhoto: row.url_photo,
       categorieId: row.categorie_id,
       emplacementId: row.emplacement_id,
       serviceId: row.service_id,
@@ -1357,34 +1385,6 @@ export class AssetsService {
     );
     return new Map(found.map((item) => [item.id, item.reference]));
   }
-
-  /**
-   * For INVENTAIRE entries, `referenceExterne` is the campaign id: one query resolves
-   * the code of every campaign on the page (deleted campaigns included, the audit
-   * trail outlives them).
-   */
-  private async resolveCampaignReferences(
-    rows: HistoryRow[],
-  ): Promise<Map<string, string>> {
-    const ids = new Set<string>();
-    for (const row of rows) {
-      if (
-        row.action === String(AuditAction.INVENTAIRE) &&
-        row.referenceExterne &&
-        UUID_TEXT.test(row.referenceExterne)
-      ) {
-        ids.add(row.referenceExterne);
-      }
-    }
-    if (ids.size === 0) {
-      return new Map();
-    }
-    const found = await this.dataSource.query<{ id: string; code: string }[]>(
-      `SELECT id::text, code FROM campagnes_inventaire WHERE id = ANY($1::uuid[])`,
-      [[...ids]],
-    );
-    return new Map(found.map((item) => [item.id, item.code]));
-  }
 }
 
 const FOREIGN_LABELS: Record<string, string> = {
@@ -1437,11 +1437,6 @@ function toListItem(row: Record<string, unknown>) {
     },
     emplacement: {
       site: { id: row.siteId, code: row.siteCode, nom: row.siteNom },
-      localisation: {
-        id: row.localisationId,
-        code: row.localisationCode,
-        nom: row.localisationNom,
-      },
       zone: { id: row.zoneId, code: row.zoneCode, nom: row.zoneNom },
       emplacement: {
         id: row.emplacementId,
@@ -1452,10 +1447,14 @@ function toListItem(row: Record<string, unknown>) {
     service: row.serviceId
       ? { id: row.serviceId, code: row.serviceCode, nom: row.serviceNom }
       : null,
+    createur: row.createurId
+      ? { id: row.createurId, prenom: row.createurPrenom, nom: row.createurNom }
+      : null,
     statut: row.statut,
     etat: row.etat,
     valeurAcquisition: moneyToNumber(scalarText(row.valeurAcquisition)),
     devise: row.devise,
+    createdAt: row.createdAt,
     codeBarreActif: row.codeBarre
       ? { valeur: row.codeBarre, type: row.codeBarreType }
       : null,
@@ -1466,15 +1465,10 @@ function toHistoryLine(
   row: HistoryRow,
   labels: HistoryLabels,
   transfers: Map<string, string>,
-  campaigns: Map<string, string>,
 ) {
   const transferReference =
     row.action === String(AuditAction.TRANSFERT) && row.referenceExterne
       ? transfers.get(row.referenceExterne)
-      : undefined;
-  const campaignCode =
-    row.action === String(AuditAction.INVENTAIRE) && row.referenceExterne
-      ? campaigns.get(row.referenceExterne)
       : undefined;
   const libelles: Record<
     string,
@@ -1505,10 +1499,7 @@ function toHistoryLine(
       transferReference && row.referenceExterne
         ? { id: row.referenceExterne, reference: transferReference }
         : null,
-    campagne:
-      campaignCode && row.referenceExterne
-        ? { id: row.referenceExterne, code: campaignCode }
-        : null,
+    campagne: null,
     createdAt: row.createdAt,
     utilisateur: row.userId
       ? { id: row.userId, nom: row.nom, prenom: row.prenom }

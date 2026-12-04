@@ -32,6 +32,7 @@ const asset = (patch: Partial<Asset> = {}): Asset => ({
   codeBien: 'INF-SIEGE-2026-0001',
   designation: 'Portable Dell',
   description: null,
+  urlPhoto: null,
   categorieId: 'c1',
   emplacementId: 'e1',
   serviceId: null,
@@ -118,6 +119,7 @@ describe('AssetDetailPage', () => {
     expect(root.textContent).not.toContain('Modifier');
     expect(root.textContent).not.toContain('Sortie');
     expect(root.textContent).not.toContain('Annuler la sortie');
+    expect(root.textContent).not.toContain('Supprimer');
     expect(root.querySelector('button[type="submit"]')).toBeNull();
   });
 
@@ -142,5 +144,11 @@ describe('AssetDetailPage', () => {
     const root = await render(['biens:read'], asset());
     const tabs = Array.from(root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim());
     expect(tabs).toEqual(['Résumé', 'Code-barres', 'Historique']);
+  });
+
+  it('ajoute l’onglet Inventaires à qui peut lire les constats', async () => {
+    const root = await render(['biens:read', 'inventaires:read'], asset());
+    const tabs = Array.from(root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim());
+    expect(tabs).toEqual(['Résumé', 'Code-barres', 'Historique', 'Inventaires']);
   });
 });

@@ -554,20 +554,12 @@ describe('Biens — règles, codes-barres, documents et audit (e2e)', () => {
       .post(`${API}/sites`)
       .send({ code: siteCode, nom: 'Phase 4' })
       .expect(201);
-    const location = await http(adminToken)
-      .post(`${API}/localisations`)
-      .send({
-        code: `L${suffix}`.slice(0, 15),
-        nom: 'Lieu',
-        siteId: site.body.id,
-      })
-      .expect(201);
     const zone = await http(adminToken)
       .post(`${API}/zones`)
       .send({
         code: `Z${suffix}`.slice(0, 15),
         nom: 'Zone',
-        localisationId: location.body.id,
+        siteId: site.body.id,
       })
       .expect(201);
     const place = await http(adminToken)

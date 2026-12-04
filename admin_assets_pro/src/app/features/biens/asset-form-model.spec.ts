@@ -7,6 +7,7 @@ const asset = (patch: Partial<Asset> = {}): Asset => ({
   codeBien: 'INF-SIEGE-2026-0001',
   designation: 'Portable',
   description: null,
+  urlPhoto: null,
   categorieId: 'c1',
   emplacementId: 'e1',
   serviceId: null,

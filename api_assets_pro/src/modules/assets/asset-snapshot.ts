@@ -7,6 +7,7 @@ export type AssetSnapshotSource = Pick<
   | 'codeBien'
   | 'designation'
   | 'description'
+  | 'urlPhoto'
   | 'categorieId'
   | 'emplacementId'
   | 'serviceId'
@@ -42,6 +43,7 @@ export function assetSnapshot(
     codeBien: asset.codeBien,
     designation: asset.designation,
     description: asset.description,
+    urlPhoto: asset.urlPhoto,
     categorieId: asset.categorieId,
     emplacementId: asset.emplacementId,
     serviceId: asset.serviceId,

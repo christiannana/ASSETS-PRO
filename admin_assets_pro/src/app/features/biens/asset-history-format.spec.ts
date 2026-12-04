@@ -46,12 +46,23 @@ describe('describeHistory', () => {
     expect(lines).toEqual(['Service : — → Comptabilité']);
   });
 
-  it('nomme le transfert et la campagne plutôt que de lister des champs', () => {
+  it('nomme le transfert et décrit le constat d’inventaire', () => {
     expect(describeHistory(line({ action: 'TRANSFERT', transfert: { id: 't', reference: 'TRF-2026-0007' } }))).toEqual([
       'Transfert TRF-2026-0007',
     ]);
-    expect(describeHistory(line({ action: 'INVENTAIRE', campagne: { id: 'c', code: 'INV-2026' } }))).toEqual([
-      'Campagne d’inventaire INV-2026',
+    expect(
+      describeHistory(
+        line({
+          action: 'INVENTAIRE',
+          referenceExterne: 'i1',
+          champsModifies: ['etat'],
+          anciennesValeurs: { etat: 'BON' },
+          nouvellesValeurs: { etat: 'USAGE' },
+        }),
+      ),
+    ).toEqual(['État : Bon → Usagé']);
+    expect(describeHistory(line({ action: 'INVENTAIRE', referenceExterne: 'i1' }))).toEqual([
+      'Constat d’inventaire, sans changement de la fiche.',
     ]);
   });
 });

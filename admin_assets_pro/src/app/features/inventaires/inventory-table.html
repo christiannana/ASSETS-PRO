@@ -1,0 +1,55 @@
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        @if (showAsset()) {
+          <th>Bien</th>
+        }
+        <th>État constaté</th>
+        <th>Emplacement</th>
+        <th>Auteur</th>
+        <th>Commentaire</th>
+        <th>Photo</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr>
+          <td class="nowrap">{{ when(row.constateLe) }}</td>
+          @if (showAsset()) {
+            <td>
+              @if (canOpenAsset()) {
+                <a class="code" [routerLink]="['/biens', row.bienId]">{{ row.codeBien }}</a>
+              } @else {
+                <span class="code">{{ row.codeBien }}</span>
+              }
+              <span class="ref">{{ row.designation }}</span>
+            </td>
+          }
+          <td>
+            @let shape = condition(row.etatConstate);
+            <app-status-tag [label]="shape.label" [tone]="shape.tone" />
+          </td>
+          <td>{{ place(row.emplacementConstateId) }}</td>
+          <td>{{ author(row) }}</td>
+          <td>{{ row.commentaire || '—' }}</td>
+          <td>
+            @if (row.photoDocumentId && canDownload()) {
+              <button
+                mat-button
+                type="button"
+                [disabled]="busyId() === row.id"
+                (click)="download(row)"
+              >
+                {{ busyId() === row.id ? 'Téléchargement…' : 'Photo' }}
+              </button>
+            } @else {
+              <span class="muted">—</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

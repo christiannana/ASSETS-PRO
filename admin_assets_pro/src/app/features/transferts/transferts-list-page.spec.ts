@@ -39,7 +39,6 @@ const item = (patch: Partial<TransferListItem>): TransferListItem => ({
   serviceDestination: null,
   emplacementDestination: {
     site: ref('s1'),
-    localisation: ref('l1'),
     zone: ref('z1'),
     emplacement: ref('e1'),
   },

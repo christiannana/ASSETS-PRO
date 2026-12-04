@@ -20,25 +20,16 @@ import { Site } from './entities/site.entity';
 import {
   SiteResponse,
   SiteTree,
-  TreeLocation,
   TreePlace,
   TreeZone,
   toCoordinate,
   toSiteResponse,
 } from './site.mapper';
 
-interface LocationRow {
-  id: string;
-  code: string;
-  nom: string;
-  type: string;
-}
-
 interface DescendantRow {
   zoneId: string;
   zoneCode: string;
   zoneNom: string;
-  localisationId: string;
   emplacementId: string | null;
   emplacementCode: string | null;
   emplacementNom: string | null;
@@ -170,7 +161,7 @@ export class SitesService {
     return toSiteResponse(site);
   }
 
-  /** Site, locations, zones and places in at most three queries. */
+  /** Site, zones and places in two queries. */
   async tree(id: string, actor: AuthenticatedUser): Promise<SiteTree> {
     const scope = await this.siteScope.getScope(actor.userId);
     const [site] = await this.sites.manager.query<
@@ -187,20 +178,11 @@ export class SitesService {
     if (!site) {
       throw notFound('Site introuvable.');
     }
-    const locations = await this.sites.manager.query<LocationRow[]>(
-      `/* arborescence-localisations */
-       SELECT id, code, nom, type
-       FROM localisations
-       WHERE site_id = $1 AND deleted_at IS NULL
-       ORDER BY code ASC`,
-      [id],
-    );
     const descendants = await this.sites.manager.query<DescendantRow[]>(
       `/* arborescence-descendants */
        SELECT z.id AS "zoneId",
               z.code AS "zoneCode",
               z.nom AS "zoneNom",
-              z.localisation_id AS "localisationId",
               e.id AS "emplacementId",
               e.code AS "emplacementCode",
               e.nom AS "emplacementNom",
@@ -209,11 +191,11 @@ export class SitesService {
        LEFT JOIN emplacements e
          ON e.zone_id = z.id AND e.deleted_at IS NULL
        WHERE z.deleted_at IS NULL
-         AND z.localisation_id = ANY($1::uuid[])
+         AND z.site_id = $1
        ORDER BY z.code ASC, e.code ASC`,
-      [locations.map((location) => location.id)],
+      [id],
     );
-    return assembleTree(site, locations, descendants);
+    return assembleTree(site, descendants);
   }
 
   private async getVisible(
@@ -235,10 +217,9 @@ export class SitesService {
 
 function assembleTree(
   site: { id: string; code: string; nom: string },
-  locations: LocationRow[],
   descendants: DescendantRow[],
 ): SiteTree {
-  const zonesByLocation = new Map<string, TreeZone[]>();
+  const zones: TreeZone[] = [];
   const zoneById = new Map<string, TreeZone>();
   for (const row of descendants) {
     let zone = zoneById.get(row.zoneId);
@@ -252,9 +233,7 @@ function assembleTree(
         emplacements: [],
       };
       zoneById.set(row.zoneId, zone);
-      const list = zonesByLocation.get(row.localisationId) ?? [];
-      list.push(zone);
-      zonesByLocation.set(row.localisationId, list);
+      zones.push(zone);
     }
     if (row.emplacementId && row.emplacementCode && row.emplacementNom) {
       const place: TreePlace = {
@@ -268,23 +247,12 @@ function assembleTree(
       zone.nombreEnfants = zone.emplacements.length;
     }
   }
-  const localisations: TreeLocation[] = locations.map((location) => {
-    const zones = zonesByLocation.get(location.id) ?? [];
-    return {
-      id: location.id,
-      code: location.code,
-      nom: location.nom,
-      type: location.type,
-      nombreEnfants: zones.length,
-      zones,
-    };
-  });
   return {
     id: site.id,
     code: site.code,
     nom: site.nom,
     type: null,
-    nombreEnfants: localisations.length,
-    localisations,
+    nombreEnfants: zones.length,
+    zones,
   };
 }

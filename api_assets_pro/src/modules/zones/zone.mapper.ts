@@ -4,7 +4,7 @@ export interface ZoneResponse {
   id: string;
   code: string;
   nom: string;
-  localisationId: string;
+  siteId: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -14,7 +14,7 @@ export function toZoneResponse(zone: Zone): ZoneResponse {
     id: zone.id,
     code: zone.code,
     nom: zone.nom,
-    localisationId: zone.localisationId,
+    siteId: zone.siteId,
     createdAt: zone.createdAt,
     updatedAt: zone.updatedAt,
   };

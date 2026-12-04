@@ -3,28 +3,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormField, email, form, required } from '@angular/forms/signals';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
-import { MatButton } from '@angular/material/button';
-import { MatFormField, MatLabel, MatError, MatSuffix } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
-import { MatTooltip } from '@angular/material/tooltip';
-import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../../core/ui/icon';
 
 @Component({
   selector: 'app-login-page',
-  imports: [
-    RouterLink,
-    FormField,
-    MatButton,
-    MatIconButton,
-    MatFormField,
-    MatLabel,
-    MatError,
-    MatSuffix,
-    MatInput,
-    MatTooltip,
-    Icon,
-  ],
+  imports: [RouterLink, FormField, Icon],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })
@@ -44,6 +27,16 @@ export class LoginPage {
 
   protected togglePassword(): void {
     this.passwordVisible.update((value) => !value);
+  }
+
+  protected emailInvalid(): boolean {
+    const field = this.loginForm.email();
+    return field.touched() && field.invalid();
+  }
+
+  protected passwordInvalid(): boolean {
+    const field = this.loginForm.motDePasse();
+    return field.touched() && field.invalid();
   }
 
   protected async submit(event: Event): Promise<void> {

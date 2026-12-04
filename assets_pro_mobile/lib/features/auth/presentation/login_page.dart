@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/api/api_exception.dart';
+import '../../../core/app_scope.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/session/session_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/brand_logo.dart';
-import '../data/local_sign_in.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -23,6 +24,7 @@ class _LoginPageState extends State<LoginPage> {
   String? _passwordError;
   String? _formError;
   bool _obscure = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -43,7 +45,7 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final username = _username.text;
     final password = _password.text;
@@ -59,19 +61,22 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    if (!LocalSignIn.accepts(username, password)) {
+    setState(() => _busy = true);
+    try {
+      final session = await AppScope.of(context).api.login(username, password);
+      if (!mounted) return;
+      TextInput.finishAutofillContext(shouldSave: false);
+      SessionScope.read(context).adopt(session);
+      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.menu, (route) => false);
+    } on ApiException catch (error) {
+      if (!mounted) return;
       setState(() {
+        _busy = false;
         _usernameError = null;
         _passwordError = null;
-        _formError = 'Identifiant ou mot de passe incorrect.';
+        _formError = error.message;
       });
-      return;
     }
-
-    TextInput.finishAutofillContext(shouldSave: false);
-    final navigator = Navigator.of(context);
-    SessionScope.read(context).signIn(LocalSignIn.displayName);
-    navigator.pushNamedAndRemoveUntil(AppRoutes.menu, (route) => false);
   }
 
   @override
@@ -145,7 +150,8 @@ class _LoginPageState extends State<LoginPage> {
                                     onChanged: (_) => _clearFormError(),
                                     onSubmitted: (_) => _passwordFocus.requestFocus(),
                                     decoration: InputDecoration(
-                                      labelText: 'Utilisateur',
+                                      labelText: 'Matricule',
+                                      hintText: 'Matricule ou e-mail',
                                       errorText: _usernameError,
                                       prefixIcon: const Icon(Icons.person_outline),
                                     ),
@@ -207,8 +213,8 @@ class _LoginPageState extends State<LoginPage> {
                                   const SizedBox(height: 16),
                                   FilledButton(
                                     key: const Key('login-submit'),
-                                    onPressed: _submit,
-                                    child: const Text('Se connecter'),
+                                    onPressed: _busy ? null : _submit,
+                                    child: Text(_busy ? 'Connexion…' : 'Se connecter'),
                                   ),
                                 ],
                               ),

@@ -2,7 +2,6 @@ import { NAVIGATION, visibleNavigation } from './navigation';
 
 const REFERENTIALS = [
   'sites',
-  'localisations',
   'zones',
   'emplacements',
   'services',
@@ -16,15 +15,15 @@ const AGENT = new Set([
   ...REFERENTIALS,
   'biens:read',
   'codes-barres:read',
-  'campagnes-inventaire:read',
-  'campagnes-inventaire:scanner',
+  'inventaires:read',
+  'inventaires:create',
 ]);
 
 const AUDITOR = new Set([
   ...REFERENTIALS,
   'biens:read',
   'transferts:read',
-  'campagnes-inventaire:read',
+  'inventaires:read',
   'amortissements:read',
   'users:read',
   'roles:read',
@@ -51,6 +50,7 @@ describe('visibleNavigation', () => {
   it('montre le journal et les amortissements à un auditeur', () => {
     const items = labels(AUDITOR, false);
     expect(items).toContain('Amortissements');
+    expect(items).toContain('Inventaires');
     expect(items).toContain('Journal');
     expect(items).toContain('Import / export');
   });

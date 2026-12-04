@@ -1,0 +1,143 @@
+<header class="head">
+  <div>
+    <h1>Codes-barres</h1>
+    <p>Étiquettes rattachées aux biens, actives et remplacées.</p>
+  </div>
+  <div class="head-actions">
+    <button class="btn" type="button" [disabled]="selectedCount() === 0 || printing()" (click)="printLabels()">
+      <app-icon name="print" />
+      <span>{{ printing() ? 'Préparation…' : 'Étiquettes PDF' }}{{ selectedCount() > 0 && !printing() ? ' (' + selectedCount() + ')' : '' }}</span>
+    </button>
+    @if (canGenerate()) {
+      <button class="btn btn-primary" type="button" [disabled]="generating()" (click)="generateSeries()">
+        <app-icon name="qr_code_scanner" />
+        <span>{{ generating() ? 'Génération…' : 'Générer 15 codes-barres' }}</span>
+      </button>
+    }
+  </div>
+</header>
+
+<div class="page-scroll">
+  <details class="panel">
+    <summary>
+      <app-icon name="filter_list" />
+      <span>Filtres</span>
+    </summary>
+    <div class="fields">
+      <label class="field field-wide">
+        Recherche
+        <input
+          type="search"
+          placeholder="Valeur, code ou désignation du bien"
+          aria-label="Rechercher un code-barres"
+          autocomplete="off"
+          [value]="searchText()"
+          (input)="onSearch($event)"
+        />
+      </label>
+      <label class="field">
+        État
+        <select aria-label="État du code-barres" [value]="actif()" (change)="setActif($event)">
+          <option value="">Tous</option>
+          <option value="true">Actifs</option>
+          <option value="false">Désactivés</option>
+        </select>
+      </label>
+    </div>
+  </details>
+
+  @if (errorLine(); as message) {
+    <div class="banner" role="alert">
+      <app-icon name="error" />
+      <span>{{ message }}</span>
+      <button class="btn" type="button" (click)="list.reload()">
+        <app-icon name="refresh" />
+        <span>Réessayer</span>
+      </button>
+    </div>
+  } @else if (list.isLoading() && !page()) {
+    <div class="skeleton-block" role="status" aria-label="Chargement des codes-barres">
+      <span class="skeleton"></span>
+      <span class="skeleton"></span>
+      <span class="skeleton short"></span>
+    </div>
+  } @else if (rows().length === 0) {
+    <div class="empty">
+      <p>Aucun code-barres pour le moment.</p>
+    </div>
+  } @else {
+    <section class="table-card" [class.is-loading]="list.isLoading()" aria-label="Liste des codes-barres">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="check">
+                <input
+                  #pageBox
+                  type="checkbox"
+                  aria-label="Sélectionner les codes-barres de la page"
+                  [checked]="pageAllSelected()"
+                  (change)="togglePage()"
+                />
+              </th>
+              <th>Valeur</th>
+              <th>Type</th>
+              <th>Bien</th>
+              <th>Désignation</th>
+              <th>État</th>
+              <th>Généré le</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr [class.is-selected]="isSelected(row.id)">
+                <td class="check">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(row.id)"
+                    [attr.aria-label]="'Sélectionner ' + row.valeur"
+                    (change)="toggleRow(row.id, $event)"
+                  />
+                </td>
+                <td class="code">{{ row.valeur }}</td>
+                <td>{{ row.type }}</td>
+                <td>
+                  <a class="link" [routerLink]="['/biens', row.bien.id]">{{ row.bien.codeBien }}</a>
+                </td>
+                <td>{{ row.bien.designation }}</td>
+                <td>
+                  <span class="tag" [attr.data-tone]="row.actif ? 'success' : 'neutral'">
+                    {{ row.actif ? 'Actif' : 'Désactivé' }}
+                  </span>
+                </td>
+                <td>{{ when(row.genereLe) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="pager">
+        <p class="pager-range">{{ rangeLabel() }}</p>
+        <div class="pager-tools">
+          <label class="pager-size">
+            <span>Par page</span>
+            <select aria-label="Nombre de codes-barres par page" [value]="pageSize()" (change)="setPageSize($event)">
+              @for (size of pageSizes; track size) {
+                <option [value]="size">{{ size }}</option>
+              }
+            </select>
+          </label>
+          <nav class="pager-nav" aria-label="Pagination">
+            <button class="icon-btn" type="button" aria-label="Page précédente" [disabled]="pageIndex() === 0" (click)="previousPage()">
+              <app-icon name="chevron_left" />
+            </button>
+            <span class="pager-page">{{ pageIndex() + 1 }}<span> / {{ pageCount() }}</span></span>
+            <button class="icon-btn" type="button" aria-label="Page suivante" [disabled]="pageIndex() + 1 >= pageCount()" (click)="nextPage()">
+              <app-icon name="chevron_right" />
+            </button>
+          </nav>
+        </div>
+      </footer>
+    </section>
+  }
+</div>

@@ -1,7 +1,6 @@
 import { ApiError } from '../api/api-error';
 
 const TABLES: Record<string, [string, string]> = {
-  localisations: ['localisation', 'localisations'],
   zones: ['zone', 'zones'],
   emplacements: ['emplacement', 'emplacements'],
   users: ['utilisateur', 'utilisateurs'],
@@ -10,7 +9,7 @@ const TABLES: Record<string, [string, string]> = {
   categorie_biens: ['catégorie', 'catégories'],
 };
 
-/** Texte lisible des éléments encore liés, ex. « 2 localisations, 1 utilisateur ». */
+/** Texte lisible des éléments encore liés, ex. « 2 zones, 1 utilisateur ». */
 export function describeDependances(error: ApiError): string {
   return error.dependances
     .map((item) => {

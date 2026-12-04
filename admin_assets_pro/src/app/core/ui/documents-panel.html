@@ -4,7 +4,7 @@
     <div class="row">
       <div class="file">
         <input #picker type="file" hidden [accept]="accept" (change)="onFile($event)" />
-        <button mat-stroked-button type="button" (click)="picker.click()">
+        <button class="btn" type="button" (click)="picker.click()">
           <app-icon name="upload" />
           Choisir un fichier
         </button>
@@ -27,7 +27,7 @@
         [field]="uploadForm.description"
         label="Description (facultatif)"
       />
-      <button mat-flat-button type="button" [disabled]="!file() || uploading()" (click)="upload()">
+      <button class="btn btn-primary" type="button" [disabled]="!file() || uploading()" (click)="upload()">
         {{ uploading() ? 'Envoi…' : 'Ajouter' }}
       </button>
     </div>
@@ -49,7 +49,7 @@
   <div class="banner" role="alert">
     <app-icon name="error" />
     <span>{{ message }}</span>
-    <button mat-stroked-button type="button" (click)="documents.reload()">Réessayer</button>
+    <button class="btn" type="button" (click)="documents.reload()">Réessayer</button>
   </div>
 } @else if (documents.isLoading() && !documents.value()) {
   <p class="muted" role="status">Chargement des documents…</p>
@@ -65,7 +65,7 @@
           <th>Taille</th>
           <th>Description</th>
           <th>Ajouté le</th>
-          <th class="end"><span class="sr-only">Actions</span></th>
+          <th class="end">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -80,28 +80,30 @@
             <td>{{ document.description || '—' }}</td>
             <td>{{ date(document.createdAt) }}</td>
             <td class="end">
-              @if (canDownload()) {
-                <button
-                  mat-icon-button
-                  type="button"
-                  matTooltip="Télécharger"
-                  [attr.aria-label]="'Télécharger ' + document.nomOriginal"
-                  [disabled]="busyId() === document.id"
-                  (click)="download(document)"
-                >
-                  <app-icon name="download" />
-                </button>
-              }
-              @if (canRemove()) {
-                <button
-                  mat-icon-button
-                  type="button"
-                  [matTooltip]="'Retirer de ' + subject()"
-                  [attr.aria-label]="'Retirer ' + document.nomOriginal"
-                  (click)="remove(document)"
-                >
-                  <app-icon name="link_off" />
-                </button>
+              <button
+                class="icon-btn"
+                type="button"
+                aria-haspopup="menu"
+                [attr.aria-label]="'Actions pour ' + document.nomOriginal"
+                (click)="toggleMenu(document.id, $event)"
+              >
+                <app-icon name="more_vert" />
+              </button>
+              @if (menu()?.id === document.id) {
+                <div class="menu" role="menu" [style.top.px]="menu()!.top" [style.left.px]="menu()!.left" (click)="$event.stopPropagation()">
+                  @if (canDownload()) {
+                    <button role="menuitem" type="button" [disabled]="busyId() === document.id" (click)="download(document); closeMenu()">
+                      <app-icon name="download" />
+                      <span>Télécharger</span>
+                    </button>
+                  }
+                  @if (canRemove()) {
+                    <button role="menuitem" type="button" (click)="remove(document); closeMenu()">
+                      <app-icon name="link_off" />
+                      <span>Retirer</span>
+                    </button>
+                  }
+                </div>
               }
             </td>
           </tr>

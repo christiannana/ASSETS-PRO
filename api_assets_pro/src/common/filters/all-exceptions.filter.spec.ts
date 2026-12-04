@@ -222,15 +222,15 @@ describe('AllExceptionsFilter', () => {
       const { status, body } = respond(
         queryFailed({
           code: '23503',
-          constraint: 'fk_localisations_site_id',
+          constraint: 'fk_zones_site_id',
           detail:
-            'Key (id)=(6f1c...) is still referenced from table "localisations".',
+            'Key (id)=(6f1c...) is still referenced from table "zones".',
         }),
       );
       expect(status).toBe(409);
       expect(body.details).toEqual({
-        tableLiee: 'localisations',
-        contrainte: 'fk_localisations_site_id',
+        tableLiee: 'zones',
+        contrainte: 'fk_zones_site_id',
       });
     });
 
@@ -238,14 +238,14 @@ describe('AllExceptionsFilter', () => {
       const { status, body } = respond(
         queryFailed({
           code: '23503',
-          constraint: 'fk_zones_localisation_id',
+          constraint: 'fk_zones_site_id',
           detail:
-            'Key (localisation_id)=(6f1c...) is not present in table "localisations".',
+            'Key (site_id)=(6f1c...) is not present in table "sites".',
         }),
       );
       expect(status).toBe(422);
       expect(body.message).toBe(
-        "La référence fournie pour « localisationId » n'existe pas.",
+        "La référence fournie pour « siteId » n'existe pas.",
       );
     });
 

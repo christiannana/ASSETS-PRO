@@ -1,0 +1,18 @@
+@if (errorLine(); as message) {
+  <div class="banner" role="alert">
+    <app-icon name="error" />
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="history.reload()">Réessayer</button>
+  </div>
+} @else if (history.isLoading() && !page()) {
+  <p class="muted" role="status">Chargement des constats…</p>
+} @else if (rows().length === 0) {
+  <p class="empty">Aucun constat d’inventaire pour ce bien.</p>
+} @else {
+  <div [class.is-loading]="history.isLoading()">
+    <app-inventory-table [rows]="rows()" [showAsset]="false" />
+  </div>
+  @if (truncated()) {
+    <p class="note">Seuls les 100 constats les plus récents sont affichés.</p>
+  }
+}

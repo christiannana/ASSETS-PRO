@@ -48,7 +48,7 @@ describe('toApiError', () => {
         details: {
           code: 'RESSOURCE_UTILISEE',
           dependances: [
-            { table: 'localisations', nombre: 2 },
+            { table: 'zones', nombre: 2 },
             { table: 'users', nombre: 1 },
             { table: 'zones' },
           ],
@@ -56,12 +56,12 @@ describe('toApiError', () => {
       }),
     );
     expect(error.dependances).toEqual([
-      { table: 'localisations', nombre: 2 },
+      { table: 'zones', nombre: 2 },
       { table: 'users', nombre: 1 },
     ]);
     expect(errorLines(error)).toEqual([
       'Ce site est encore utilisé.',
-      'Éléments liés : 2 localisations, 1 utilisateur.',
+      'Éléments liés : 2 zones, 1 utilisateur.',
     ]);
   });
 

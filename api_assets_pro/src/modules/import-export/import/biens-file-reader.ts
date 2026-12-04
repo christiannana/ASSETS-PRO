@@ -1,11 +1,12 @@
 import { EMPTY_CELL, RawCell } from '../xlsx/cell-values';
-import { readXlsxSheet, XlsxReadError } from '../xlsx/xlsx-sheet-reader';
+import { countXlsxSheets, readXlsxSheet, XlsxReadError } from '../xlsx/xlsx-sheet-reader';
 import { assertSafeXlsxArchive, ZipGuardError } from '../xlsx/zip-guard';
 import {
   BIENS_COLUMN_KEYS,
   BIENS_REQUIRED_KEYS,
   BIENS_SHEET,
   MAX_IMPORT_ROWS,
+  MAX_IMPORT_SHEETS,
   normalizeHeader,
 } from './biens-columns';
 
@@ -88,6 +89,13 @@ export async function readBiensFile(buffer: Buffer): Promise<ReadRow[]> {
       throw new ImportFileError('FICHIER_INVALIDE', error.message);
     }
     throw error;
+  }
+  const sheets = await countXlsxSheets(buffer);
+  if (sheets > MAX_IMPORT_SHEETS) {
+    throw new ImportFileError(
+      'TROP_DE_FEUILLES',
+      `Le classeur ne doit pas contenir plus de ${MAX_IMPORT_SHEETS} feuilles.`,
+    );
   }
   const rows: ReadRow[] = [];
   let columns: Map<number, string> | null = null;

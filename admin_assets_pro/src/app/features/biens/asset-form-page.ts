@@ -1,8 +1,7 @@
 import { Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form, required, validate, disabled } from '@angular/forms/signals';
-import { MatButton } from '@angular/material/button';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FieldTree, FormField, disabled, form, required, validate } from '@angular/forms/signals';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { ApiError, toApiError } from '../../core/api/api-error';
@@ -12,7 +11,6 @@ import { Categorie } from '../../core/api/models/referentials';
 import { SessionStore } from '../../core/auth/session-store';
 import { SiteContext } from '../../core/auth/site-context';
 import { errorLines } from '../../core/ui/api-messages';
-import { DateField, SelectField, TextField } from '../../core/ui/form-fields';
 import { Icon } from '../../core/ui/icon';
 import {
   ASSET_CONDITION,
@@ -24,7 +22,6 @@ import {
   optionsOf,
 } from '../../core/ui/labels';
 import { Notifier } from '../../core/ui/notifier';
-import { PageHeader } from '../../core/ui/page-header';
 import { optionalNumber, parseNumber, requiredText } from '../referentials/shared/form-utils';
 import { lookupOptions } from '../referentials/shared/lookup-options';
 import {
@@ -45,7 +42,7 @@ const DEVISE = /^[A-Za-z]{3}$/;
  */
 @Component({
   selector: 'app-asset-form-page',
-  imports: [MatButton, RouterLink, PageHeader, Icon, TextField, SelectField, DateField],
+  imports: [FormField, Icon],
   templateUrl: './asset-form-page.html',
   styleUrl: './asset-form-page.css',
 })
@@ -90,11 +87,16 @@ export class AssetFormPage {
         ? null
         : { kind: 'pattern', message: 'La devise comporte 3 lettres (XAF, EUR…).' },
     );
+    validate(path.urlPhoto, ({ value }) => {
+      const text = value().trim();
+      return text === '' || /^https?:\/\/\S+$/i.test(text)
+        ? null
+        : { kind: 'pattern', message: 'Le lien doit commencer par http:// ou https://.' };
+    });
     optionalNumber(path.dureeAmortissementMois, { label: 'La durée', min: 1, integer: true });
     optionalNumber(path.tauxAmortissement, { label: 'Le taux', min: 0, max: 100 });
     optionalNumber(path.coefficientDegressif, { label: 'Le coefficient', min: 0 });
-    disabled(path.localisationId, ({ valueOf }) => valueOf(path.siteId) === '');
-    disabled(path.zoneId, ({ valueOf }) => valueOf(path.localisationId) === '');
+    disabled(path.zoneId, ({ valueOf }) => valueOf(path.siteId) === '');
     disabled(path.emplacementId, ({ valueOf }) => valueOf(path.zoneId) === '');
     disabled(path.categorieId, () => this.editing());
     disabled(path.valeurAcquisition, () => this.depreciationLocked());
@@ -106,6 +108,11 @@ export class AssetFormPage {
     disabled(path.coefficientDegressif, () => this.depreciationLocked());
   });
 
+  protected readonly photoBroken = signal(false);
+  protected readonly photoUrl = computed(() => {
+    const text = this.model().urlPhoto.trim();
+    return /^https?:\/\/\S+$/i.test(text) ? text : '';
+  });
   protected readonly saving = signal(false);
   protected readonly lines = signal<string[]>([]);
   /** 409 `CONFLIT_VERSION` : quelqu'un d'autre a modifié ce bien depuis l'ouverture de la page. */
@@ -137,9 +144,17 @@ export class AssetFormPage {
       }
     },
   });
-  protected readonly categoryOptions = computed(() =>
-    (this.categories.value() ?? []).map((item) => ({ value: item.id, label: `${item.code} — ${item.libelle}` })),
-  );
+  protected readonly categoryOptions = computed(() => {
+    const options = (this.categories.value() ?? []).map((item) => ({
+      value: item.id,
+      label: `${item.code} — ${item.libelle}`,
+    }));
+    const current = this.original();
+    if (current && !options.some((option) => option.value === current.categorieId)) {
+      return [{ value: current.categorieId, label: current.categorie.libelle }, ...options];
+    }
+    return options;
+  });
   private readonly category = computed(() =>
     (this.categories.value() ?? []).find((item) => item.id === this.model().categorieId),
   );
@@ -171,23 +186,23 @@ export class AssetFormPage {
 
   protected readonly conditionOptions = optionsOf(ASSET_CONDITION);
   protected readonly modeOptions = optionsOf(DEPRECIATION_METHOD);
-  protected readonly statusOptions = computed(() =>
-    (this.editing() ? EDITABLE_STATUS : CREATION_STATUS).map((value) => ({
+  protected readonly statusOptions = computed(() => {
+    const options = (this.editing() ? EDITABLE_STATUS : CREATION_STATUS).map((value) => ({
       value,
       label: ASSET_STATUS[value].label,
-    })),
-  );
+    }));
+    const current = this.original()?.statut;
+    if (current && !options.some((option) => option.value === current)) {
+      return [{ value: current, label: ASSET_STATUS[current]?.label ?? current }, ...options];
+    }
+    return options;
+  });
 
   protected readonly sites = lookupOptions('sites', () => this.model().siteId);
-  protected readonly localisations = lookupOptions(
-    'localisations',
-    () => this.model().localisationId,
-    () => ({ siteId: this.model().siteId || undefined }),
-  );
   protected readonly zones = lookupOptions(
     'zones',
     () => this.model().zoneId,
-    () => ({ localisationId: this.model().localisationId || undefined }),
+    () => ({ siteId: this.model().siteId || undefined }),
   );
   protected readonly emplacements = lookupOptions(
     'emplacements',
@@ -202,24 +217,33 @@ export class AssetFormPage {
   protected readonly canSave = computed(
     () => this.assetForm().valid() && !this.saving() && !this.isExited() && (!this.editing() || this.original() !== null),
   );
-  protected readonly backLink = computed(() => (this.editing() ? ['/biens', this.id() ?? ''] : ['/biens']));
+  /** Annuler ou revenir quitte le formulaire vers la liste, pas vers la fiche. */
+  protected cancel(): void {
+    void this.router.navigateByUrl('/biens');
+  }
   protected readonly title = computed(() => {
     const asset = this.original();
     return this.editing() ? `Modifier ${asset?.codeBien ?? 'le bien'}` : 'Nouveau bien';
   });
 
+  protected message<T>(field: FieldTree<T>): string {
+    const state = field();
+    return state.touched() && state.invalid() ? (state.errors()[0]?.message ?? 'Valeur invalide.') : '';
+  }
+
   /** Dernier niveau connu de la cascade : sert à savoir si l'utilisateur vient de le changer. */
-  private readonly lastLevel = { site: '', localisation: '', zone: '' };
+  private readonly lastLevel = { site: '', zone: '' };
 
   constructor() {
     this.lastLevel.site = this.model().siteId;
 
     const siteId = computed(() => this.model().siteId);
-    const localisationId = computed(() => this.model().localisationId);
     const zoneId = computed(() => this.model().zoneId);
-    // Changer un niveau vide ceux d'en dessous (la cascade se propage d'un effet au suivant).
-    effect(() => this.onLevelChanged('site', siteId(), 'localisationId'));
-    effect(() => this.onLevelChanged('localisation', localisationId(), 'zoneId'));
+    effect(() => {
+      this.photoUrl();
+      this.photoBroken.set(false);
+    });
+    effect(() => this.onLevelChanged('site', siteId(), 'zoneId'));
     effect(() => this.onLevelChanged('zone', zoneId(), 'emplacementId'));
 
     effect(() => {
@@ -231,9 +255,9 @@ export class AssetFormPage {
   }
 
   private onLevelChanged(
-    level: 'site' | 'localisation' | 'zone',
+    level: 'site' | 'zone',
     value: string,
-    child: 'localisationId' | 'zoneId' | 'emplacementId',
+    child: 'zoneId' | 'emplacementId',
   ): void {
     untracked(() => {
       const previous = this.lastLevel[level];
@@ -261,12 +285,10 @@ export class AssetFormPage {
   private applyPlace(place: ResolvedPlace): void {
     // Les niveaux « connus » sont réglés avant la valeur : la cascade n'efface donc rien.
     this.lastLevel.site = place.siteId;
-    this.lastLevel.localisation = place.localisationId;
     this.lastLevel.zone = place.zoneId;
     this.model.update((current) => ({
       ...current,
       siteId: place.siteId,
-      localisationId: place.localisationId,
       zoneId: place.zoneId,
       emplacementId: place.emplacementId,
     }));
@@ -293,11 +315,11 @@ export class AssetFormPage {
           await firstValueFrom(this.api.patch<Asset>(`/biens/${original.id}`, payload));
           this.notifier.success(`Bien ${original.codeBien} enregistré.`);
         }
-        await this.router.navigate(['/biens', original.id]);
+        await this.router.navigateByUrl('/biens');
       } else {
         const created = await firstValueFrom(this.api.post<Asset>('/biens', createPayload(this.model())));
         this.notifier.success(`Bien ${created.codeBien} créé.`);
-        await this.router.navigate(['/biens', created.id]);
+        await this.router.navigateByUrl('/biens');
       }
     } catch (error) {
       this.onSaveError(toApiError(error));

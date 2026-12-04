@@ -38,11 +38,8 @@ describe('permission catalog', () => {
         'transferts:rejeter',
         'transferts:annuler',
         'transferts:executer',
-        'campagnes-inventaire:demarrer',
-        'campagnes-inventaire:cloturer',
-        'campagnes-inventaire:forcer-cloture',
-        'campagnes-inventaire:appliquer-ecarts',
-        'campagnes-inventaire:scanner',
+        'inventaires:read',
+        'inventaires:create',
         'amortissements:calculer',
         'amortissements:verrouiller',
         'import-export:importer',
@@ -91,15 +88,14 @@ describe('role matrix', () => {
 
   it('lets an inventory agent scan but not administer', () => {
     const agent = role(ROLE_CODES.AGENT_INVENTAIRE).permissions;
-    expect(agent).toContain('campagnes-inventaire:scanner');
+    expect(agent).toContain('inventaires:create');
     expect(agent.some((code) => code.startsWith('users:'))).toBe(false);
-    expect(agent).not.toContain('campagnes-inventaire:cloturer');
+    expect(agent).not.toContain('biens:create');
   });
 
   it('gives referential management to the asset manager and read-only access to the other roles', () => {
     const referentials = [
       'sites',
-      'localisations',
       'zones',
       'emplacements',
       'services',

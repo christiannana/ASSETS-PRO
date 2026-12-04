@@ -23,12 +23,26 @@ describe('buildCrumbs', () => {
       data: {},
       child: {
         path: 'biens',
-        data: { breadcrumb: 'Biens' },
+        data: { breadcrumb: 'Gestion des Biens' },
         child: { path: '', data: { breadcrumb: 'Biens' } },
       },
     });
 
     expect(buildCrumbs(root).map((crumb) => crumb.label)).toEqual(['Accueil', 'Biens']);
+  });
+
+  it('masque le fil d’Ariane de la liste des biens', () => {
+    const root = snapshot({
+      path: '',
+      data: {},
+      child: {
+        path: 'biens',
+        data: { breadcrumb: 'Gestion des Biens' },
+        child: { path: '', data: { breadcrumbHidden: true } },
+      },
+    });
+
+    expect(buildCrumbs(root)).toEqual([]);
   });
 
   it("construit le chemin d'une page profonde", () => {
@@ -37,7 +51,7 @@ describe('buildCrumbs', () => {
       data: {},
       child: {
         path: 'biens',
-        data: { breadcrumb: 'Biens' },
+        data: { breadcrumb: 'Gestion des Biens' },
         child: {
           path: 'b1',
           data: { breadcrumb: 'Fiche du bien' },

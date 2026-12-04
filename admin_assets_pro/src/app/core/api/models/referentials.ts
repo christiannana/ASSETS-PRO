@@ -1,5 +1,3 @@
-export type LocationType = 'BATIMENT' | 'ETAGE' | 'AUTRE';
-
 export type PlaceType = 'BUREAU' | 'SALLE' | 'ENTREPOT' | 'ATELIER' | 'LOCAL_TECHNIQUE' | 'AUTRE';
 
 export type AssetNature =
@@ -28,17 +26,10 @@ export interface Site extends Audited {
   actif: boolean;
 }
 
-export interface Localisation extends Audited {
-  code: string;
-  nom: string;
-  type: LocationType;
-  siteId: string;
-}
-
 export interface Zone extends Audited {
   code: string;
   nom: string;
-  localisationId: string;
+  siteId: string;
 }
 
 export interface Emplacement extends Audited {
@@ -114,17 +105,9 @@ export interface ArbreZone {
   emplacements: ArbreEmplacement[];
 }
 
-export interface ArbreLocalisation {
-  id: string;
-  code: string;
-  nom: string;
-  type: string;
-  zones: ArbreZone[];
-}
-
 export interface ArbreSite {
   id: string;
   code: string;
   nom: string;
-  localisations: ArbreLocalisation[];
+  zones: ArbreZone[];
 }

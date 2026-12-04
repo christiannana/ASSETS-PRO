@@ -1,7 +1,5 @@
-import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, resource, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatTooltip } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 import { toApiError } from '../api/api-error';
@@ -45,7 +43,7 @@ export function formatSize(bytes: number): string {
  */
 @Component({
   selector: 'app-documents-panel',
-  imports: [MatButton, MatIconButton, MatTooltip, Icon, StatusTag, SelectField, TextField],
+  imports: [Icon, StatusTag, SelectField, TextField],
   templateUrl: './documents-panel.html',
   styleUrl: './documents-panel.css',
 })
@@ -112,6 +110,31 @@ export class DocumentsPanel {
   protected readonly uploading = signal(false);
   protected readonly uploadError = signal('');
   protected readonly busyId = signal<string | null>(null);
+  protected readonly menu = signal<{ id: string; top: number; left: number } | null>(null);
+
+  protected toggleMenu(id: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.menu()?.id === id) {
+      this.menu.set(null);
+      return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const width = 210;
+    const height = 90;
+    const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+    const below = rect.bottom + 4;
+    const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 4) : below;
+    this.menu.set({ id, top, left });
+  }
+
+  protected closeMenu(): void {
+    this.menu.set(null);
+  }
+
+  @HostListener('document:click')
+  protected closeMenuFromOutside(): void {
+    this.menu.set(null);
+  }
 
   protected readonly type = (value: string) => statusLabel(DOCUMENT_TYPE, value);
   protected readonly size = formatSize;
