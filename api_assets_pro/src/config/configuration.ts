@@ -47,6 +47,10 @@ export interface AppConfiguration {
     driver: 'local';
     localPath: string;
   };
+  firebase: {
+    bucket: string;
+    serviceAccountPath: string;
+  };
   mail: {
     driver: 'smtp' | 'log';
     host?: string;
@@ -130,6 +134,10 @@ export function buildConfiguration(
       env.STORAGE_DIR.length > 0
         ? env.STORAGE_DIR
         : env.STORAGE_LOCAL_PATH) as string,
+    },
+    firebase: {
+      bucket: (env.FIREBASE_STORAGE_BUCKET as string) ?? '',
+      serviceAccountPath: (env.FIREBASE_SERVICE_ACCOUNT_PATH as string) ?? '',
     },
     mail: {
       driver: env.MAIL_DRIVER as 'smtp' | 'log',

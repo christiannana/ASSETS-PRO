@@ -24,7 +24,9 @@ form,
 }
 
 img {
-  border-radius: 12px;
+  align-self: flex-start;
+  width: auto;
+  height: 56px;
 }
 
 h1 {

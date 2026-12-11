@@ -60,6 +60,9 @@ services:
       - "${API_EXPOSED_PORT:-3000}:3000"
     volumes:
       - api-storage:/app/storage
+      # Photos : monter le JSON du compte de service, puis pointer
+      # FIREBASE_SERVICE_ACCOUNT_PATH vers ce chemin dans le conteneur.
+      # - ./secrets/firebase-service-account.json:/run/secrets/firebase.json:ro
     depends_on:
       postgres:
         condition: service_healthy

@@ -9,7 +9,10 @@ import { User } from '../../users/entities/user.entity';
 
 /** A field observation of one asset. Rows are append-only: a later visit adds a row. */
 @Entity('inventaires')
-@Check('chk_inventaires_etat_constate', enumCheck('etat_constate', AssetCondition))
+@Check(
+  'chk_inventaires_etat_constate',
+  enumCheck('etat_constate', AssetCondition),
+)
 export class Inventory extends TrackedEntity {
   @Index()
   @Column({ name: 'bien_id', type: 'uuid' })
@@ -40,6 +43,10 @@ export class Inventory extends TrackedEntity {
 
   @Column({ name: 'commentaire', type: 'text', nullable: true })
   commentaire!: string | null;
+
+  /** Firebase download URL of the photo taken for this observation. */
+  @Column({ name: 'url_photo', type: 'varchar', length: 2000, nullable: true })
+  urlPhoto!: string | null;
 
   @Index()
   @Column({ name: 'photo_document_id', type: 'uuid', nullable: true })

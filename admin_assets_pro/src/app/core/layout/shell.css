@@ -28,8 +28,25 @@
   letter-spacing: 0.04em;
 }
 
+.sidebar.is-collapsed .brand {
+  justify-content: center;
+  padding-inline: 8px;
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: #f4f7fb;
+}
+
 .brand img {
-  border-radius: 8px;
+  display: block;
+  width: auto;
+  height: 26px;
 }
 
 nav {

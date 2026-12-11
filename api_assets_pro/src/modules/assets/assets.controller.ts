@@ -65,8 +65,15 @@ export class AssetsController {
 
   @Post()
   @RequirePermissions('biens:create')
-  create(@Body() dto: CreateAssetDto, @CurrentUser() actor: AuthenticatedUser) {
-    return this.assets.create(dto, actor);
+  @UseInterceptors(
+    FileInterceptor('photo', { limits: { fileSize: 25 * 1024 * 1024 } }),
+  )
+  create(
+    @Body() dto: CreateAssetDto,
+    @UploadedFile() photo: { buffer: Buffer } | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.assets.create(dto, actor, photo?.buffer);
   }
 
   @Get(':id/historique')

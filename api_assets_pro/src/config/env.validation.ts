@@ -57,6 +57,8 @@ export const envSchema = databaseEnvSchema
     STORAGE_DRIVER: Joi.string().valid('local').default('local'),
     STORAGE_LOCAL_PATH: Joi.string().default('./storage'),
     STORAGE_DIR: Joi.string().optional().allow(''),
+    FIREBASE_STORAGE_BUCKET: Joi.string().allow('').default(''),
+    FIREBASE_SERVICE_ACCOUNT_PATH: Joi.string().allow('').default(''),
 
     MAIL_DRIVER: Joi.string().valid('smtp', 'log').default('log'),
     SMTP_HOST: Joi.string().when('MAIL_DRIVER', {

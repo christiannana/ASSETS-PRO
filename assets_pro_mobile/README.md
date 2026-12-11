@@ -1,8 +1,8 @@
 # ASSETS PRO Mobile
 
-Application Flutter d'inventaire du patrimoine. Elle partage la couleur `#0F6CBD` et le nom **ASSETS PRO** avec l'admin web, et appelle l'API (`POST /auth/login`, biens, inventaires).
+Application Flutter d'inventaire du patrimoine. La couleur principale est le bleu acier `#2C517E`, la couleur secondaire le jaune or `#F9B322`. Elle appelle l'API (`POST /auth/login`, biens, inventaires).
 
-L'adresse par défaut est `http://10.76.133.177:3000/api/v1`, l'adresse Wi-Fi de la machine de développement.
+L'adresse par défaut est `http://192.168.91.177:3000/api/v1`, l'adresse Wi-Fi de la machine de développement.
 
 ## Lancer
 
@@ -33,7 +33,7 @@ lib/
   features/auth/                    écran de connexion
   features/home/                    menu de l'agent
   features/inventory/               scan, fiche et base SQLite
-assets/brand/logo.jpg               logo de l'application
+assets/brand/logo.png               logo de l'application
 ```
 
 La connexion locale vit dans `lib/features/auth/data/local_sign_in.dart`. Le scan enregistre le bien dans SQLite (`assets_pro.db`), sans appel à l'API. Les listes de catégorie, d'emplacement, de service, de centre de coûts et de fournisseur sont simulées.

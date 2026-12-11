@@ -3,8 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { BarcodesModule } from '../barcodes/barcodes.module';
-import { DocumentsModule } from '../documents/documents.module';
-import { SettingsModule } from '../settings/settings.module';
 import { Inventory } from './entities/inventory.entity';
 import {
   AssetInventoriesController,
@@ -18,8 +16,6 @@ import { InventoriesService } from './inventories.service';
     AuthModule,
     AuditModule,
     BarcodesModule,
-    DocumentsModule,
-    SettingsModule,
   ],
   controllers: [InventoriesController, AssetInventoriesController],
   providers: [InventoriesService],

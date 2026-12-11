@@ -46,6 +46,10 @@ lerna-debug.log*
 # uploaded files (local storage driver)
 /storage
 
+# Firebase service account. Never commit this file.
+/secrets/
+*firebase-adminsdk*.json
+
 # temp directory
 .temp
 .tmp

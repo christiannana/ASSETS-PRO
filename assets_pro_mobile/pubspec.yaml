@@ -35,8 +35,11 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   mobile_scanner: ^7.5.0
-  http: ^1.6.0
   shared_preferences: ^2.5.6
+  image_picker: ^1.2.4
+  dio: ^5.11.1
+  crop_your_image: ^2.0.1
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:
@@ -48,6 +51,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.7
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -61,7 +66,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/brand/logo.jpg
+    - assets/brand/logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -93,3 +98,39 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/brand/app_icon.png
+  adaptive_icon_background: "#F4F7FB"
+  adaptive_icon_foreground: assets/brand/app_icon_foreground.png
+  min_sdk_android: 21
+  remove_alpha_ios: true
+  background_color_ios: "#F4F7FB"
+  web:
+    generate: true
+    image_path: assets/brand/app_icon.png
+    background_color: "#F4F7FB"
+    theme_color: "#2C517E"
+  windows:
+    generate: true
+    image_path: assets/brand/app_icon.png
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: assets/brand/app_icon.png
+
+flutter_native_splash:
+  color: "#F4F7FB"
+  color_dark: "#F4F7FB"
+  image: assets/brand/splash_logo.png
+  android_12:
+    color: "#F4F7FB"
+    color_dark: "#F4F7FB"
+    image: assets/brand/splash_android12.png
+    icon_background_color: "#F4F7FB"
+    icon_background_color_dark: "#F4F7FB"
+  android: true
+  ios: true
+  web: true

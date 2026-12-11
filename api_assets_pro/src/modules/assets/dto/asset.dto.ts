@@ -122,6 +122,9 @@ export class CreateAssetDto {
   @IsString()
   dateAcquisition!: string;
 
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsNumber()
   @Min(0)
   valeurAcquisition!: number;

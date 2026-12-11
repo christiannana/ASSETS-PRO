@@ -24,7 +24,7 @@ import {
 } from './dto/inventory.dto';
 import { InventoriesService } from './inventories.service';
 
-const UPLOAD_LIMIT = 100 * 1024 * 1024;
+const UPLOAD_LIMIT = 25 * 1024 * 1024;
 
 @Controller('inventaires')
 export class InventoriesController {

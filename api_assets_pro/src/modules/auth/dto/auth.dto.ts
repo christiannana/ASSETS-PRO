@@ -15,11 +15,25 @@ import {
 const EMAIL_MAX_LENGTH = 150;
 const TOKEN_MAX_LENGTH = 2048;
 
+function hasText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 export class LoginDto {
+  /** Matricule ou adresse e-mail. Utilisé par l’application mobile à la place de `email`. */
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(EMAIL_MAX_LENGTH)
+  identifiant?: string;
+
   @NormalizeEmail()
+  @ValidateIf(
+    (dto: LoginDto) => dto.email != null || !hasText(dto.identifiant),
+  )
   @IsEmail()
   @MaxLength(EMAIL_MAX_LENGTH)
-  email!: string;
+  email?: string;
 
   @IsString()
   @IsNotEmpty()

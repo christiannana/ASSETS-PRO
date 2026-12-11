@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { Brackets, DataSource, EntityManager, In, Repository } from 'typeorm';
 import { toLoggableError } from '../../common/errors/loggable-error';
 import { MailService } from '../../common/mail/mail.service';
 import { AppConfiguration } from '../../config/configuration';
@@ -391,11 +391,21 @@ export class AuthService {
     });
   }
 
-  private findByEmailWithHash(email: string): Promise<User | null> {
+  /** Matches an e-mail or a matricule. The password hash is selected explicitly. */
+  private findForLogin(identifiant: string): Promise<User | null> {
+    const value = identifiant.trim().toLowerCase();
     return this.users
       .createQueryBuilder('user')
       .addSelect('user.motDePasseHash')
-      .where('lower(user.email) = :email', { email })
+      .where(
+        new Brackets((where) => {
+          where
+            .where('lower(user.email) = :identifiant', { identifiant: value })
+            .orWhere('lower(user.matricule) = :identifiant', {
+              identifiant: value,
+            });
+        }),
+      )
       .getOne();
   }
 

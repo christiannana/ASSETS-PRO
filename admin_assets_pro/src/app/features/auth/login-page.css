@@ -63,7 +63,7 @@ form {
   border: 1px solid #e4eaf1;
   border-radius: 18px;
   background: #fff;
-  box-shadow: 0 16px 40px rgba(6, 36, 63, 0.08);
+  box-shadow: 0 4px 12px rgba(6, 2, 3, 0.05);
 }
 
 .form-head {
@@ -75,8 +75,8 @@ form {
 
 .form-head img {
   flex: none;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(6, 36, 63, 0.12);
+  width: auto;
+  height: 44px;
 }
 
 h2 {
@@ -267,3 +267,7 @@ a.quiet:hover {
     background-attachment: scroll;
   }
 }
+
+
+
+

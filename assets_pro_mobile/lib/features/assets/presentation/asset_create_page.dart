@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/api_models.dart';
 import '../../../core/app_scope.dart';
+import '../../../core/photos/asset_photo_compressor.dart';
+import '../../../core/photos/asset_photo_pipeline.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/photo_capture_field.dart';
+import '../../../core/widgets/request_error_dialog.dart';
 
 class AssetCreatePage extends StatefulWidget {
   const AssetCreatePage({this.scannedCode, super.key});
@@ -18,7 +22,7 @@ class AssetCreatePage extends StatefulWidget {
 class _AssetCreatePageState extends State<AssetCreatePage> {
   final _designation = TextEditingController();
   final _valeur = TextEditingController();
-  final _photo = TextEditingController();
+  final _photos = AssetPhotoPipeline();
   List<NamedRef> _categories = const [];
   List<NamedRef> _sites = const [];
   List<NamedRef> _zones = const [];
@@ -29,8 +33,12 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   String? _emplacementId;
   String _etat = 'BON';
   String _statut = 'EN_STOCK';
+  String? _photoPath;
+  String? _photoSourcePath;
+  String? _createdId;
   DateTime _date = DateTime.now();
   var _loading = true;
+  var _preparingPhoto = false;
   var _saving = false;
   String? _error;
 
@@ -48,7 +56,6 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   void dispose() {
     _designation.dispose();
     _valeur.dispose();
-    _photo.dispose();
     super.dispose();
   }
 
@@ -62,12 +69,14 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
         _sites = results[1];
         _loading = false;
       });
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
+      final failure = error is ApiException ? error : ApiException.unexpected;
       setState(() {
-        _error = error.message;
+        _error = failure.message;
         _loading = false;
       });
+      await presentRequestError(context, failure);
     }
   }
 
@@ -84,8 +93,11 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       final zones = await AppScope.of(context).api.zones(id);
       if (!mounted) return;
       setState(() => _zones = zones);
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (!mounted) return;
+      final failure = error is ApiException ? error : ApiException.unexpected;
+      setState(() => _error = failure.message);
+      await presentRequestError(context, failure);
     }
   }
 
@@ -100,16 +112,75 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       final places = await AppScope.of(context).api.places(id);
       if (!mounted) return;
       setState(() => _places = places);
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (!mounted) return;
+      final failure = error is ApiException ? error : ApiException.unexpected;
+      setState(() => _error = failure.message);
+      await presentRequestError(context, failure);
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    setState(() => _preparingPhoto = true);
+    try {
+      final prepared = await _photos.capture(context);
+      if (!mounted || prepared == null) return;
+      setState(() {
+        _photoPath = prepared.path;
+        _photoSourcePath = prepared.sourcePath;
+        _error = null;
+      });
+    } on AssetPhotoException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } on Exception {
+      if (!mounted) return;
+      setState(
+        () => _error = 'La photo n’a pas pu être préparée. Reprenez-la.',
+      );
+    } finally {
+      if (mounted) setState(() => _preparingPhoto = false);
+    }
+  }
+
+  Future<void> _recropPhoto() async {
+    final source = _photoSourcePath;
+    if (source == null) return;
+    setState(() => _preparingPhoto = true);
+    try {
+      final prepared = await _photos.recrop(context, source);
+      if (!mounted || prepared == null) return;
+      setState(() {
+        _photoPath = prepared.path;
+        _error = null;
+      });
+    } on AssetPhotoException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } on Exception {
+      if (!mounted) return;
+      setState(
+        () => _error = 'La photo n’a pas pu être préparée. Reprenez-la.',
+      );
+    } finally {
+      if (mounted) setState(() => _preparingPhoto = false);
     }
   }
 
   Future<void> _save() async {
     final designation = _designation.text.trim();
-    final amount = num.tryParse(_valeur.text.trim().replaceAll(',', '.').replaceAll(' ', ''));
-    if (designation.isEmpty || _categorieId == null || _emplacementId == null || amount == null) {
-      setState(() => _error = 'La désignation, la catégorie, l’emplacement et la valeur sont requis.');
+    final amount = num.tryParse(
+      _valeur.text.trim().replaceAll(',', '.').replaceAll(' ', ''),
+    );
+    if (designation.isEmpty ||
+        _categorieId == null ||
+        _emplacementId == null ||
+        amount == null ||
+        _photoPath == null) {
+      setState(
+        () => _error =
+            'La désignation, la catégorie, l’emplacement, la valeur et la photo sont requis.',
+      );
       return;
     }
     setState(() {
@@ -120,7 +191,7 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
     final date =
         '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
     try {
-      final id = await api.createAsset(
+      _createdId ??= await api.createAsset(
         designation: designation,
         categorieId: _categorieId!,
         emplacementId: _emplacementId!,
@@ -128,23 +199,26 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
         valeurAcquisition: amount,
         etat: _etat,
         statut: _statut,
-        urlPhoto: _photo.text.trim(),
+        photoPath: _photoPath!,
       );
       if (_fromScan) {
         await api.createInventory(
-          bienId: id,
+          bienId: _createdId!,
           etat: _etat,
           emplacementId: _emplacementId!,
+          photoPath: _photoPath!,
         );
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
+      final failure = error is ApiException ? error : ApiException.unexpected;
       setState(() {
         _saving = false;
-        _error = error.message;
+        _error = failure.message;
       });
+      await presentRequestError(context, failure);
     }
   }
 
@@ -152,7 +226,9 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surfacePage,
-      appBar: AppBar(title: Text(_fromScan ? 'Nouveau bien inventorié' : 'Créer un bien')),
+      appBar: AppBar(
+        title: Text(_fromScan ? 'Nouveau bien inventorié' : 'Créer un bien'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -161,10 +237,16 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 if (_fromScan)
                   _Note(
                     text:
-                        'Le code ${widget.scannedCode} ne correspond à aucun bien. Il sera créé, puis inventorié à l’emplacement choisi.',
+                        'Le code ${widget.scannedCode} ne correspond à aucun bien. La photo sera enregistrée sur le bien, puis sur le constat.',
                   ),
                 if (_error != null) ...[
-                  Text(_error!, style: const TextStyle(color: AppColors.danger, height: 1.35)),
+                  Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      height: 1.35,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 TextField(
@@ -181,9 +263,19 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                   onChanged: (value) => setState(() => _categorieId = value),
                 ),
                 const SizedBox(height: 12),
-                _Select(label: 'Site', value: _siteId, items: _sites, onChanged: _onSite),
+                _Select(
+                  label: 'Site',
+                  value: _siteId,
+                  items: _sites,
+                  onChanged: _onSite,
+                ),
                 const SizedBox(height: 12),
-                _Select(label: 'Zone', value: _zoneId, items: _zones, onChanged: _onZone),
+                _Select(
+                  label: 'Zone',
+                  value: _zoneId,
+                  items: _zones,
+                  onChanged: _onZone,
+                ),
                 const SizedBox(height: 12),
                 _Select(
                   label: 'Emplacement',
@@ -212,7 +304,8 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                     NamedRef(id: 'EN_STOCK', label: 'En stock'),
                     NamedRef(id: 'EN_SERVICE', label: 'En service'),
                   ],
-                  onChanged: (value) => setState(() => _statut = value ?? 'EN_STOCK'),
+                  onChanged: (value) =>
+                      setState(() => _statut = value ?? 'EN_STOCK'),
                 ),
                 const SizedBox(height: 12),
                 ListTile(
@@ -221,7 +314,10 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                   subtitle: Text(
                     '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}',
                   ),
-                  trailing: const Icon(Icons.calendar_today, color: AppColors.primary500),
+                  trailing: const Icon(
+                    Icons.calendar_today,
+                    color: AppColors.primary500,
+                  ),
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
@@ -234,20 +330,31 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 ),
                 TextField(
                   controller: _valeur,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Valeur d’acquisition (XAF)'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Valeur d’acquisition (XAF)',
+                  ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _photo,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Lien de la photo (facultatif)'),
+                PhotoCaptureField(
+                  path: _photoPath,
+                  busy: _preparingPhoto,
+                  onCapture: _takePhoto,
+                  onRecrop: _photoSourcePath == null ? null : _recropPhoto,
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const Key('save-asset'),
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Enregistrement…' : (_fromScan ? 'Créer et inventorier' : 'Créer le bien')),
+                  onPressed: _saving || _preparingPhoto ? null : _save,
+                  child: Text(
+                    _saving
+                        ? 'Enregistrement…'
+                        : (_fromScan
+                              ? 'Créer et inventorier'
+                              : 'Créer le bien'),
+                  ),
                 ),
               ],
             ),
@@ -272,7 +379,10 @@ class _Note extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Text(text, style: const TextStyle(color: AppColors.primary900, height: 1.35)),
+          child: Text(
+            text,
+            style: const TextStyle(color: AppColors.primary900, height: 1.35),
+          ),
         ),
       ),
     );
@@ -298,7 +408,8 @@ class _Select extends StatelessWidget {
       initialValue: items.any((item) => item.id == value) ? value : null,
       decoration: InputDecoration(labelText: label),
       items: [
-        for (final item in items) DropdownMenuItem(value: item.id, child: Text(item.label)),
+        for (final item in items)
+          DropdownMenuItem(value: item.id, child: Text(item.label)),
       ],
       onChanged: items.isEmpty ? null : onChanged,
     );

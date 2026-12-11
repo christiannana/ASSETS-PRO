@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 /// Opens the camera and returns the first barcode read, or null if cancelled.
 Future<String?> scanWithCamera(BuildContext context) {
-  return Navigator.of(context).push<String>(
-    MaterialPageRoute(builder: (_) => const ScanPage()),
-  );
+  return Navigator.of(
+    context,
+  ).push<String>(MaterialPageRoute(builder: (_) => const ScanPage()));
 }
 
 class ScanPage extends StatefulWidget {
@@ -63,7 +65,11 @@ class _ScanPageState extends State<ScanPage> {
                     child: Text(
                       "L'appareil photo est indisponible. Autorisez la caméra pour scanner un code.",
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 16, height: 1.4),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ),
@@ -116,7 +122,9 @@ class _ScanShade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const IgnorePointer(child: CustomPaint(painter: _ScanShadePainter()));
+    return const IgnorePointer(
+      child: CustomPaint(painter: _ScanShadePainter()),
+    );
   }
 }
 
@@ -142,7 +150,7 @@ class _ScanShadePainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = Colors.white,
+        ..color = AppColors.secondary500,
     );
   }
 

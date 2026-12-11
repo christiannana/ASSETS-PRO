@@ -1,8 +1,13 @@
 import { Injectable, UnsupportedMediaTypeException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { FirebasePhotoService } from '../../common/firebase/firebase-photo.service';
 import { isTerminalStatus } from '../../common/assets/asset-rules';
 import { detectFileType } from '../../common/files/file-signature';
-import { conflict, notFound, unprocessable } from '../../common/referentials/http';
+import {
+  conflict,
+  notFound,
+  unprocessable,
+} from '../../common/referentials/http';
 import { escapeLikePattern } from '../../database/sql.util';
 import { AssetCondition, AssetStatus } from '../assets/enums/asset.enums';
 import { AuditService } from '../audit/audit.service';
@@ -10,17 +15,7 @@ import { AuditAction } from '../audit/enums/audit-action.enum';
 import { SiteScopeService } from '../auth/authorization/site-scope.service';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user';
 import { BarcodesService } from '../barcodes/barcodes.service';
-import {
-  DOCUMENT_LINKS,
-  DocumentsService,
-} from '../documents/documents.service';
-import { DocumentType } from '../documents/enums/document-type.enum';
-import { SETTING_KEYS } from '../settings/setting-keys';
-import { SettingsService } from '../settings/settings.service';
-import {
-  CreateInventoryDto,
-  InventoriesQueryDto,
-} from './dto/inventory.dto';
+import { CreateInventoryDto, InventoriesQueryDto } from './dto/inventory.dto';
 import { Inventory } from './entities/inventory.entity';
 
 export interface InventoryView {
@@ -32,6 +27,7 @@ export interface InventoryView {
   emplacementConstateId: string;
   commentaire: string | null;
   photoDocumentId: string | null;
+  urlPhoto: string | null;
   constateLe: Date;
   utilisateurId: string;
   ficheModifiee: boolean;
@@ -53,6 +49,7 @@ interface AssetRow {
   etat: AssetCondition;
   statut: AssetStatus;
   emplacementId: string | null;
+  urlPhoto: string | null;
   version: number;
   siteId: string | null;
 }
@@ -73,9 +70,8 @@ export class InventoriesService {
     private readonly dataSource: DataSource,
     private readonly scope: SiteScopeService,
     private readonly barcodes: BarcodesService,
-    private readonly documents: DocumentsService,
     private readonly audit: AuditService,
-    private readonly settings: SettingsService,
+    private readonly photos: FirebasePhotoService,
   ) {}
 
   async create(
@@ -87,12 +83,14 @@ export class InventoriesService {
     if (photo) {
       this.assertPhoto(photo.buffer);
     }
+    const uploaded: { path: string | null } = { path: null };
     try {
       return await this.dataSource.transaction(async (manager) => {
         const asset = await this.resolveOne(manager, dto, actor);
-        return this.record(manager, asset, dto, photo, actor);
+        return this.record(manager, asset, dto, photo, actor, uploaded);
       });
     } catch (error) {
+      await this.discardUploaded(uploaded.path);
       const code = errorCode(error);
       if (code === 'BIEN_INTROUVABLE') {
         throw notFound('Bien introuvable.');
@@ -122,6 +120,7 @@ export class InventoriesService {
             scan,
             undefined,
             actor,
+            { path: null },
           );
           resultats.push({
             index,
@@ -206,6 +205,7 @@ export class InventoriesService {
               b.designation, i.etat_constate AS "etatConstate",
               i.emplacement_constate_id AS "emplacementConstateId",
               i.commentaire, i.photo_document_id AS "photoDocumentId",
+              i.url_photo AS "urlPhoto",
               i.constate_le AS "constateLe", i.utilisateur_id AS "utilisateurId",
               u.nom AS "utilisateurNom", u.prenom AS "utilisateurPrenom"
        ${from}
@@ -250,6 +250,17 @@ export class InventoriesService {
         'Indiquez soit le code-barres, soit l’identifiant du bien.',
         { code: 'CIBLE_AMBIGUE' },
       );
+    }
+  }
+
+  private async discardUploaded(objectPath: string | null): Promise<void> {
+    if (!objectPath) {
+      return;
+    }
+    try {
+      await this.photos.remove(objectPath);
+    } catch {
+      // The original failure stays visible. The object can be removed later.
     }
   }
 
@@ -307,7 +318,8 @@ export class InventoriesService {
     }
     const [row] = await manager.query<AssetRow[]>(
       `SELECT b.id, b.code_bien AS "codeBien", b.designation, b.etat, b.statut,
-              b.emplacement_id AS "emplacementId", b.version, s.id AS "siteId"
+              b.emplacement_id AS "emplacementId", b.url_photo AS "urlPhoto",
+              b.version, s.id AS "siteId"
        FROM biens_immos b
        ${PLACE_JOINS}
        WHERE b.id = $1 AND b.deleted_at IS NULL ${scopeSql}
@@ -326,13 +338,14 @@ export class InventoriesService {
     dto: CreateInventoryDto,
     photo: UploadedPhoto | undefined,
     actor: AuthenticatedUser,
+    uploaded: { path: string | null },
   ): Promise<InventoryView> {
     if (isTerminalStatus(asset.statut)) {
       throw unprocessable('Ce bien est sorti du parc.', { code: 'BIEN_SORTI' });
     }
     await this.assertPlace(manager, dto.emplacementConstateId, actor);
-    const photoDocumentId = photo
-      ? await this.storePhoto(manager, asset.id, photo, actor.userId)
+    const photoUrl = photo
+      ? await this.storePhoto(asset.id, photo, uploaded)
       : null;
     const inserted = await manager.insert(Inventory, {
       bienId: asset.id,
@@ -340,7 +353,8 @@ export class InventoriesService {
       etatConstate: dto.etatConstate,
       emplacementConstateId: dto.emplacementConstateId,
       commentaire: dto.commentaire ?? null,
-      photoDocumentId,
+      photoDocumentId: null,
+      urlPhoto: photoUrl,
       constateLe: new Date(),
       createdBy: actor.userId,
       updatedBy: actor.userId,
@@ -348,15 +362,20 @@ export class InventoriesService {
     const id = (inserted.identifiers[0] as { id: string }).id;
     const previousEtat = asset.etat;
     const previousPlace = asset.emplacementId;
-    const changed =
+    const stateChanged =
       previousEtat !== dto.etatConstate ||
       previousPlace !== dto.emplacementConstateId;
+    const changed = stateChanged || photoUrl !== null;
     if (changed) {
       const [updated] = await manager.query<{ n: number }[]>(
         `WITH updated AS (
            UPDATE biens_immos
-           SET etat = $2, emplacement_id = $3, version = version + 1,
-               updated_at = now(), updated_by = $4
+           SET etat = $2,
+               emplacement_id = $3,
+               url_photo = CASE WHEN $6::varchar IS NULL THEN url_photo ELSE $6 END,
+               version = version + 1,
+               updated_at = now(),
+               updated_by = $4
            WHERE id = $1 AND version = $5
            RETURNING id
          )
@@ -367,6 +386,7 @@ export class InventoriesService {
           dto.emplacementConstateId,
           actor.userId,
           asset.version,
+          photoUrl,
         ],
       );
       if (!updated?.n) {
@@ -378,10 +398,15 @@ export class InventoriesService {
       await this.audit.record(manager, {
         bienId: asset.id,
         action: AuditAction.INVENTAIRE,
-        before: { etat: previousEtat, emplacementId: previousPlace },
+        before: {
+          etat: previousEtat,
+          emplacementId: previousPlace,
+          urlPhoto: asset.urlPhoto,
+        },
         after: {
           etat: dto.etatConstate,
           emplacementId: dto.emplacementConstateId,
+          urlPhoto: photoUrl ?? asset.urlPhoto,
         },
         referenceExterne: id,
       });
@@ -396,6 +421,7 @@ export class InventoriesService {
       emplacementConstateId: saved.emplacementConstateId,
       commentaire: saved.commentaire,
       photoDocumentId: saved.photoDocumentId,
+      urlPhoto: saved.urlPhoto,
       constateLe: saved.constateLe,
       utilisateurId: saved.utilisateurId,
       ficheModifiee: changed,
@@ -430,26 +456,13 @@ export class InventoriesService {
   }
 
   private async storePhoto(
-    manager: EntityManager,
     bienId: string,
     photo: UploadedPhoto,
-    userId: string,
+    uploaded: { path: string | null },
   ): Promise<string> {
-    const maxMo = await this.settings.getPositiveNumber(
-      SETTING_KEYS.TAILLE_MAX_UPLOAD_MO,
-      20,
-    );
-    const document = await this.documents.attach(manager, {
-      link: DOCUMENT_LINKS.bien,
-      ownerId: bienId,
-      ownerLabel: 'ce bien',
-      file: { originalName: photo.originalname, buffer: photo.buffer },
-      typeDocument: DocumentType.PHOTO,
-      description: 'Photo d’inventaire',
-      userId,
-      maxBytes: maxMo * 1024 * 1024,
-    });
-    return document.id;
+    const stored = await this.photos.upload(bienId, photo.buffer);
+    uploaded.path = stored.path;
+    return stored.url;
   }
 }
 

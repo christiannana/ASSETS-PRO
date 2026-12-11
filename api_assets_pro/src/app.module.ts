@@ -18,6 +18,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { RequestActorInterceptor } from './common/context/request-actor.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { FirebaseModule } from './common/firebase/firebase.module';
 import { StorageModule } from './common/storage/storage.module';
 import { buildLoggerOptions } from './common/logger/logger.options';
 import { validationExceptionFactory } from './common/validation/validation-exception.factory';
@@ -71,6 +72,7 @@ type AppConfigService = ConfigService<AppConfiguration, true>;
       }),
     }),
     StorageModule,
+    FirebaseModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: AppConfigService) =>
@@ -141,3 +143,5 @@ type AppConfigService = ConfigService<AppConfiguration, true>;
   ],
 })
 export class AppModule {}
+
+

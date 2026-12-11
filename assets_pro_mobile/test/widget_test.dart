@@ -1,12 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:assets_pro_mobile/core/api/api_client.dart';
+import 'package:assets_pro_mobile/core/api/api_exception.dart';
 import 'package:assets_pro_mobile/features/inventory/domain/formats.dart';
 import 'package:assets_pro_mobile/main.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -14,38 +16,35 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  ApiClient fakeApi() {
-    return ApiClient(
-      httpClient: MockClient((request) async {
-        final path = request.url.path;
-        if (path.endsWith('/auth/login') || path.endsWith('/auth/refresh')) {
-          return http.Response(
-            jsonEncode({'accessToken': 'access', 'refreshToken': 'refresh'}),
-            200,
-          );
-        }
-        if (path.endsWith('/auth/me')) {
-          return http.Response(
-            jsonEncode({
-              'id': 'u1',
-              'prenom': 'Christian',
-              'nom': 'Nana',
-              'matricule': 'christian',
-            }),
-            200,
-          );
-        }
-        if (path.endsWith('/auth/logout')) {
-          return http.Response('{}', 200);
-        }
-        return http.Response(jsonEncode({'data': []}), 200);
-      }),
+  ApiClient fakeApi({
+    int loginStatus = 200,
+    Object? loginBody,
+    Future<void>? loginGate,
+  }) {
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: 'http://test.local/api/v1',
+        responseType: ResponseType.json,
+        validateStatus: (status) => status != null,
+      ),
     );
+    dio.httpClientAdapter = _FakeAdapter(
+      loginStatus: loginStatus,
+      loginBody: loginBody,
+      loginGate: loginGate,
+    );
+    return ApiClient(dio: dio);
   }
 
   Future<void> signIn(WidgetTester tester) async {
-    await tester.enterText(find.byKey(const Key('login-username')), 'christian');
-    await tester.enterText(find.byKey(const Key('login-password')), 'assetsPro2026');
+    await tester.enterText(
+      find.byKey(const Key('login-username')),
+      'christian',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      'assetsPro2026',
+    );
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
   }
@@ -55,6 +54,11 @@ void main() {
 
     expect(find.text('ASSETS PRO'), findsOneWidget);
     expect(find.bySemanticsLabel('Logo ASSETS PRO'), findsOneWidget);
+    expect(
+      find.text('© 2026 ASSETS PRO. Tous droits réservés.'),
+      findsOneWidget,
+    );
+    expect(find.text('Version 1.0.4'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pump();
@@ -64,7 +68,75 @@ void main() {
     expect(find.text('Nouveau Scan'), findsNothing);
   });
 
-  testWidgets('le bouton flottant propose de créer un bien ou de scanner', (tester) async {
+  testWidgets('une connexion refusée s’ouvre dans une fenêtre', (tester) async {
+    await tester.pumpWidget(
+      AssetsProRoot(
+        api: fakeApi(
+          loginStatus: 401,
+          loginBody: const {
+            'message': 'Identifiant ou mot de passe incorrect.',
+          },
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-username')),
+      'christian',
+    );
+    await tester.enterText(find.byKey(const Key('login-password')), 'mauvais');
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connexion refusée'), findsOneWidget);
+    expect(find.text('HTTP 401'), findsOneWidget);
+    expect(find.text('Fermer'), findsOneWidget);
+  });
+
+  testWidgets('la connexion affiche un chargement tant que l’api répond', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    await tester.pumpWidget(
+      AssetsProRoot(api: fakeApi(loginGate: gate.future)),
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-username')),
+      'christian',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      'assetsPro2026',
+    );
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('login-busy')), findsOneWidget);
+    expect(find.text('Connexion en cours'), findsOneWidget);
+    expect(find.text('Vérification de vos identifiants.'), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nouveau Scan'), findsOneWidget);
+    expect(find.byKey(const Key('login-busy')), findsNothing);
+  });
+
+  test('un délai sans réponse devient une erreur de délai', () {
+    final failure = failureFromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/auth/login'),
+        type: DioExceptionType.receiveTimeout,
+      ),
+    );
+
+    expect(failure.kind, ApiFailureKind.timeout);
+    expect(failure.title, 'Délai dépassé');
+  });
+
+  testWidgets('le bouton flottant propose de créer un bien ou de scanner', (
+    tester,
+  ) async {
     await tester.pumpWidget(AssetsProRoot(api: fakeApi()));
     await signIn(tester);
 
@@ -80,7 +152,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Désignation'), findsOneWidget);
 
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
     navigator.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('app-bar-more')));
@@ -90,7 +164,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Se déconnecter'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Connexion'), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
   });
 
   test('le montant vide vaut zéro et un montant invalide est refusé', () {
@@ -99,4 +173,54 @@ void main() {
     expect(normalizeMoney('12.3'), '12.30');
     expect(normalizeMoney('abc'), isNull);
   });
+}
+
+class _FakeAdapter implements HttpClientAdapter {
+  _FakeAdapter({required this.loginStatus, this.loginBody, this.loginGate});
+
+  final int loginStatus;
+  final Object? loginBody;
+  final Future<void>? loginGate;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    if (path.endsWith('/auth/login')) {
+      await loginGate;
+    }
+    final int status;
+    final Object body;
+    if (path.endsWith('/auth/login') || path.endsWith('/auth/refresh')) {
+      status = loginStatus;
+      body = loginBody ?? {'accessToken': 'access', 'refreshToken': 'refresh'};
+    } else if (path.endsWith('/auth/me')) {
+      status = 200;
+      body = {
+        'id': 'u1',
+        'prenom': 'Christian',
+        'nom': 'Nana',
+        'matricule': 'christian',
+      };
+    } else if (path.endsWith('/auth/logout')) {
+      status = 200;
+      body = <String, dynamic>{};
+    } else {
+      status = 200;
+      body = {'data': <Object>[]};
+    }
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

@@ -1,16 +1,30 @@
-import 'dart:convert';
+import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_config.dart';
 import 'api_exception.dart';
 import 'api_models.dart';
 
-class ApiClient {
-  ApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
+Dio buildApiDio() {
+  return Dio(
+    BaseOptions(
+      baseUrl: apiBaseUrl,
+      connectTimeout: apiConnectTimeout,
+      receiveTimeout: apiReceiveTimeout,
+      sendTimeout: apiReceiveTimeout,
+      headers: const {'Accept': 'application/json'},
+      responseType: ResponseType.json,
+      validateStatus: (status) => status != null,
+    ),
+  );
+}
 
-  final http.Client _http;
+class ApiClient {
+  ApiClient({Dio? dio}) : _dio = dio ?? buildApiDio();
+
+  final Dio _dio;
   String? _accessToken;
   String? _refreshToken;
 
@@ -50,7 +64,12 @@ class ApiClient {
     await prefs.remove('refreshToken');
     if (refresh == null) return;
     try {
-      await _send('POST', '/auth/logout', auth: false, json: {'refreshToken': refresh});
+      await _send(
+        'POST',
+        '/auth/logout',
+        auth: false,
+        json: {'refreshToken': refresh},
+      );
     } catch (_) {
       // La session locale est déjà fermée.
     }
@@ -80,7 +99,9 @@ class ApiClient {
           title: row['designation'] as String? ?? 'Bien',
           subtitle: row['codeBien'] as String? ?? '',
           kind: 'Créé',
-          at: DateTime.tryParse(row['createdAt']?.toString() ?? '') ?? DateTime.now(),
+          at:
+              DateTime.tryParse(row['createdAt']?.toString() ?? '') ??
+              DateTime.now(),
           review: row['etat'] == 'DEFECTUEUX' || row['etat'] == 'HORS_SERVICE',
         ),
       for (final row in inventories)
@@ -89,30 +110,45 @@ class ApiClient {
           title: row['designation'] as String? ?? 'Constat',
           subtitle: row['codeBien'] as String? ?? '',
           kind: 'Inventorié',
-          at: DateTime.tryParse(row['constateLe']?.toString() ?? '') ?? DateTime.now(),
-          review: row['etatConstate'] == 'DEFECTUEUX' || row['etatConstate'] == 'HORS_SERVICE',
+          at:
+              DateTime.tryParse(row['constateLe']?.toString() ?? '') ??
+              DateTime.now(),
+          review:
+              row['etatConstate'] == 'DEFECTUEUX' ||
+              row['etatConstate'] == 'HORS_SERVICE',
         ),
     ];
     entries.sort((a, b) => b.at.compareTo(a.at));
     return entries;
   }
 
-  Future<List<NamedRef>> categories() => _named('/categories-biens', (row) => '${row['code']} — ${row['libelle']}');
+  Future<List<NamedRef>> categories() => _named(
+    '/categories-biens',
+    (row) => '${row['code']} — ${row['libelle']}',
+  );
 
-  Future<List<NamedRef>> sites() => _named('/sites', (row) => '${row['code']} — ${row['nom']}');
+  Future<List<NamedRef>> sites() =>
+      _named('/sites', (row) => '${row['code']} — ${row['nom']}');
 
   Future<List<NamedRef>> zones(String siteId) {
-    return _named('/zones', (row) => '${row['code']} — ${row['nom']}', {'siteId': siteId});
+    return _named('/zones', (row) => '${row['code']} — ${row['nom']}', {
+      'siteId': siteId,
+    });
   }
 
   Future<List<NamedRef>> places(String zoneId) {
-    return _named('/emplacements', (row) => '${row['code']} — ${row['nom']}', {'zoneId': zoneId});
+    return _named('/emplacements', (row) => '${row['code']} — ${row['nom']}', {
+      'zoneId': zoneId,
+    });
   }
 
   /// Null when the scanned value matches no asset.
   Future<ScannedAsset?> scan(String value) async {
     try {
-      final body = await _send('GET', '/biens/scan/${Uri.encodeComponent(value)}');
+      final body = await _send(
+        'GET',
+        '/biens/scan/${Uri.encodeComponent(value)}',
+      );
       return ScannedAsset(
         id: body['id'] as String,
         codeBien: body['codeBien'] as String? ?? value,
@@ -120,7 +156,9 @@ class ApiClient {
         etat: body['etat'] as String? ?? 'BON',
       );
     } on ApiException catch (error) {
-      if (error.message.toLowerCase().contains('inconnu') || error.message.toLowerCase().contains('introuvable')) {
+      if (error.statusCode == 404 ||
+          error.message.toLowerCase().contains('inconnu') ||
+          error.message.toLowerCase().contains('introuvable')) {
         return null;
       }
       rethrow;
@@ -135,19 +173,22 @@ class ApiClient {
     required num valeurAcquisition,
     required String etat,
     required String statut,
-    String? urlPhoto,
+    required String photoPath,
   }) async {
-    final body = await _send('POST', '/biens', json: {
-      'designation': designation,
-      'categorieId': categorieId,
-      'emplacementId': emplacementId,
-      'dateAcquisition': dateAcquisition,
-      'valeurAcquisition': valeurAcquisition,
-      'etat': etat,
-      'statut': statut,
-      'devise': 'XAF',
-      if (urlPhoto != null && urlPhoto.isNotEmpty) 'urlPhoto': urlPhoto,
-    });
+    final body = await _sendFile(
+      '/biens',
+      fields: {
+        'designation': designation,
+        'categorieId': categorieId,
+        'emplacementId': emplacementId,
+        'dateAcquisition': dateAcquisition,
+        'valeurAcquisition': valeurAcquisition.toString(),
+        'etat': etat,
+        'statut': statut,
+        'devise': 'XAF',
+      },
+      filePath: photoPath,
+    );
     return body['id'] as String;
   }
 
@@ -155,34 +196,20 @@ class ApiClient {
     required String bienId,
     required String etat,
     required String emplacementId,
+    required String photoPath,
     String? commentaire,
-    String? photoPath,
   }) async {
-    if (photoPath == null || photoPath.isEmpty) {
-      await _send('POST', '/inventaires', json: {
+    await _sendFile(
+      '/inventaires',
+      fields: {
         'bienId': bienId,
         'etatConstate': etat,
         'emplacementConstateId': emplacementId,
-        if (commentaire != null && commentaire.isNotEmpty) 'commentaire': commentaire,
-      });
-      return;
-    }
-    final uri = Uri.parse('$apiBaseUrl/inventaires');
-    final request = http.MultipartRequest('POST', uri);
-    request.headers['Authorization'] = 'Bearer $_accessToken';
-    request.fields['bienId'] = bienId;
-    request.fields['etatConstate'] = etat;
-    request.fields['emplacementConstateId'] = emplacementId;
-    if (commentaire != null && commentaire.isNotEmpty) {
-      request.fields['commentaire'] = commentaire;
-    }
-    request.files.add(await http.MultipartFile.fromPath('photo', photoPath));
-    final response = await _http.send(request);
-    final text = await response.stream.bytesToString();
-    if (response.statusCode >= 400) {
-      final decoded = text.isEmpty ? null : jsonDecode(text);
-      throw ApiException(messageFromBody(decoded, response.statusCode));
-    }
+        if (commentaire != null && commentaire.isNotEmpty)
+          'commentaire': commentaire,
+      },
+      filePath: photoPath,
+    );
   }
 
   Future<AuthSession> _loadMe() async {
@@ -197,11 +224,17 @@ class ApiClient {
     );
   }
 
-  Future<List<Map<String, dynamic>>> _page(String path, Map<String, String> query) async {
+  Future<List<Map<String, dynamic>>> _page(
+    String path,
+    Map<String, String> query,
+  ) async {
     final body = await _send('GET', path, query: query);
     final data = body['data'];
     if (data is! List) return const [];
-    return data.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+    return data
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
   }
 
   Future<List<NamedRef>> _named(
@@ -212,7 +245,8 @@ class ApiClient {
     final rows = await _page(path, {'limit': '100', ...query});
     return [
       for (final row in rows)
-        if (row['id'] is String) NamedRef(id: row['id'] as String, label: label(row)),
+        if (row['id'] is String)
+          NamedRef(id: row['id'] as String, label: label(row)),
     ];
   }
 
@@ -224,39 +258,110 @@ class ApiClient {
     Map<String, dynamic>? json,
     bool retried = false,
   }) async {
-    final uri = Uri.parse('$apiBaseUrl$path').replace(queryParameters: query == null || query.isEmpty ? null : query);
-    final headers = <String, String>{'Accept': 'application/json'};
-    if (json != null) headers['Content-Type'] = 'application/json';
-    if (auth && _accessToken != null) headers['Authorization'] = 'Bearer $_accessToken';
-    final response = await _http.send(_request(method, uri, headers, json));
-    final text = await response.stream.bytesToString();
-    final decoded = text.isEmpty ? null : jsonDecode(text);
-    if (response.statusCode == 401 && auth && !retried && _refreshToken != null) {
+    try {
+      final response = await _dio.request<dynamic>(
+        path,
+        data: json,
+        queryParameters: query == null || query.isEmpty ? null : query,
+        options: Options(
+          method: method,
+          contentType: json == null ? null : Headers.jsonContentType,
+          headers: _authHeader(auth),
+        ),
+      );
+      return _accept(
+        response,
+        path: path,
+        auth: auth,
+        retried: retried,
+        retry: () => _send(
+          method,
+          path,
+          auth: auth,
+          query: query,
+          json: json,
+          retried: true,
+        ),
+      );
+    } on DioException catch (error) {
+      throw failureFromDio(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> _sendFile(
+    String path, {
+    required Map<String, String> fields,
+    required String filePath,
+    bool retried = false,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        path,
+        data: FormData.fromMap({
+          ...fields,
+          'photo': await MultipartFile.fromFile(
+            filePath,
+            filename: filePath.split(Platform.pathSeparator).last,
+          ),
+        }),
+        options: Options(
+          headers: _authHeader(true),
+          sendTimeout: apiUploadTimeout,
+          receiveTimeout: apiUploadTimeout,
+        ),
+      );
+      return _accept(
+        response,
+        path: path,
+        auth: true,
+        retried: retried,
+        retry: () =>
+            _sendFile(path, fields: fields, filePath: filePath, retried: true),
+      );
+    } on DioException catch (error) {
+      throw failureFromDio(error);
+    }
+  }
+
+  Future<Map<String, dynamic>> _accept(
+    Response<dynamic> response, {
+    required String path,
+    required bool auth,
+    required bool retried,
+    required Future<Map<String, dynamic>> Function() retry,
+  }) async {
+    final status = response.statusCode ?? 0;
+    if (status == 401 && auth && !retried && _refreshToken != null) {
       await _refresh();
-      return _send(method, path, auth: auth, query: query, json: json, retried: true);
+      return retry();
     }
-    if (response.statusCode >= 400) {
-      throw ApiException(messageFromBody(decoded, response.statusCode));
+    if (status >= 400) {
+      throw failureFromStatus(status, response.data, path: path);
     }
-    if (decoded is Map<String, dynamic>) return decoded;
-    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
     return {};
   }
 
   Future<void> _refresh() async {
     final refresh = _refreshToken;
-    if (refresh == null) throw const ApiException('Session expirée.');
-    final body = await _send('POST', '/auth/refresh', auth: false, json: {'refreshToken': refresh}, retried: true);
+    if (refresh == null) throw ApiException.sessionExpired;
+    final body = await _send(
+      'POST',
+      '/auth/refresh',
+      auth: false,
+      json: {'refreshToken': refresh},
+      retried: true,
+    );
     _accessToken = body['accessToken'] as String;
     _refreshToken = body['refreshToken'] as String;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('refreshToken', _refreshToken!);
   }
 
-  http.Request _request(String method, Uri uri, Map<String, String> headers, Map<String, dynamic>? json) {
-    final request = http.Request(method, uri);
-    request.headers.addAll(headers);
-    if (json != null) request.body = jsonEncode(json);
-    return request;
+  Map<String, String>? _authHeader(bool auth) {
+    if (!auth || _accessToken == null) return null;
+    return {'Authorization': 'Bearer $_accessToken'};
   }
 }

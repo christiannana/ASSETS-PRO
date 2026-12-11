@@ -11,9 +11,9 @@ abstract final class AppTheme {
       onPrimary: Colors.white,
       primaryContainer: AppColors.primary50,
       onPrimaryContainer: AppColors.primary900,
-      secondary: AppColors.primary800,
-      onSecondary: Colors.white,
-      secondaryContainer: AppColors.primary100,
+      secondary: AppColors.secondary500,
+      onSecondary: AppColors.primary900,
+      secondaryContainer: AppColors.secondary50,
       onSecondaryContainer: AppColors.primary900,
       error: AppColors.danger,
       onError: Colors.white,
@@ -54,11 +54,7 @@ abstract final class AppTheme {
           fontWeight: FontWeight.w400,
           height: 1.4,
         ),
-        bodyMedium: TextStyle(
-          color: AppColors.ink,
-          fontSize: 14,
-          height: 1.4,
-        ),
+        bodyMedium: TextStyle(color: AppColors.ink, fontSize: 14, height: 1.4),
         labelLarge: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
@@ -107,6 +103,10 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: AppColors.danger, width: 1.5),
         ),
         errorStyle: TextStyle(color: AppColors.danger, fontSize: 12),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary500,
+        foregroundColor: Colors.white,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

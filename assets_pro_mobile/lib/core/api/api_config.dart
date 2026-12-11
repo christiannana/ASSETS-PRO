@@ -2,5 +2,12 @@
 /// Override at launch with `--dart-define=API_BASE_URL=http://hôte:3000/api/v1`.
 const String apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://10.76.133.177:3000/api/v1',
+  defaultValue: 'http://192.168.91.177:3000/api/v1',
 );
+
+/// Time allowed to open the connection and to receive a JSON response.
+const Duration apiConnectTimeout = Duration(seconds: 12);
+const Duration apiReceiveTimeout = Duration(seconds: 20);
+
+/// Photos are larger than a JSON call, so the upload budget is longer.
+const Duration apiUploadTimeout = Duration(seconds: 60);

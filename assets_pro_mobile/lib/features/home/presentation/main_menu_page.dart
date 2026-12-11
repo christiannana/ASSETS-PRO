@@ -7,6 +7,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/session/session_scope.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/brand_logo.dart';
+import '../../../core/widgets/request_error_dialog.dart';
 import '../../assets/presentation/asset_create_page.dart';
 import '../../inventory/domain/formats.dart';
 import '../../inventory/presentation/inventory_constat_page.dart';
@@ -52,12 +53,14 @@ class _MainMenuPageState extends State<MainMenuPage> {
         _entries = entries;
         _loading = false;
       });
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
+      final failure = error is ApiException ? error : ApiException.unexpected;
       setState(() {
-        _error = error.message;
+        _error = failure.message;
         _loading = false;
       });
+      await presentRequestError(context, failure);
     }
   }
 
@@ -101,15 +104,23 @@ class _MainMenuPageState extends State<MainMenuPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.add_box_outlined, color: AppColors.primary500),
+                leading: const Icon(
+                  Icons.add_box_outlined,
+                  color: AppColors.primary500,
+                ),
                 title: const Text('Créer un bien'),
                 subtitle: const Text('L’enregistrer dans le patrimoine'),
                 onTap: () => Navigator.of(context).pop('create'),
               ),
               ListTile(
-                leading: const Icon(Icons.qr_code_2, color: AppColors.primary500),
+                leading: const Icon(
+                  Icons.qr_code_2,
+                  color: AppColors.primary500,
+                ),
                 title: const Text('Scanner un code-barres'),
-                subtitle: const Text('Inventorier un bien, ou le créer s’il est inconnu'),
+                subtitle: const Text(
+                  'Inventorier un bien, ou le créer s’il est inconnu',
+                ),
                 onTap: () => Navigator.of(context).pop('scan'),
               ),
               const SizedBox(height: 8),
@@ -120,9 +131,9 @@ class _MainMenuPageState extends State<MainMenuPage> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'create') {
-      final saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const AssetCreatePage()),
-      );
+      final saved = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: (_) => const AssetCreatePage()));
       if (saved == true) _load();
       return;
     }
@@ -139,9 +150,9 @@ class _MainMenuPageState extends State<MainMenuPage> {
         ),
       );
       if (saved == true) _load();
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      await presentRequestError(context, error);
     }
   }
 
@@ -167,7 +178,10 @@ class _MainMenuPageState extends State<MainMenuPage> {
                       padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
                       child: Text(
                         'Biens à revoir',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     for (final entry in alerts)
@@ -192,9 +206,13 @@ class _MainMenuPageState extends State<MainMenuPage> {
     final today = DateTime.now();
     final todayCount = _entries.where((entry) {
       final at = entry.at.toLocal();
-      return at.year == today.year && at.month == today.month && at.day == today.day;
+      return at.year == today.year &&
+          at.month == today.month &&
+          at.day == today.day;
     }).length;
-    final inService = _entries.where((entry) => entry.kind == 'Créé' && !entry.review).length;
+    final inService = _entries
+        .where((entry) => entry.kind == 'Créé' && !entry.review)
+        .length;
     final alerts = _entries.where((entry) => entry.review).toList();
 
     return Scaffold(
@@ -231,11 +249,16 @@ class _MainMenuPageState extends State<MainMenuPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 children: [
-                  Text('Bonjour, $name', style: Theme.of(context).textTheme.headlineSmall),
+                  Text(
+                    'Bonjour, $name',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Vos biens créés et vos constats d’inventaire.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
                   ),
                   const SizedBox(height: 16),
                   _StatsCard(
@@ -248,7 +271,10 @@ class _MainMenuPageState extends State<MainMenuPage> {
                   _ListHeader(count: _entries.length),
                   const SizedBox(height: 10),
                   if (_error != null)
-                    Text(_error!, style: const TextStyle(color: AppColors.danger))
+                    Text(
+                      _error!,
+                      style: const TextStyle(color: AppColors.danger),
+                    )
                   else if (_entries.isEmpty)
                     const _EmptyInventory()
                   else
@@ -309,7 +335,10 @@ class _HomeBarTitle extends StatelessWidget {
                   isLabelVisible: alertCount > 0,
                   backgroundColor: AppColors.danger,
                   label: Text('$alertCount'),
-                  child: const Icon(Icons.notifications_active, color: AppColors.primary500),
+                  child: const Icon(
+                    Icons.notifications_active,
+                    color: AppColors.primary500,
+                  ),
                 ),
               ),
               PopupMenuButton<String>(
@@ -351,7 +380,11 @@ class _StatsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.line),
         boxShadow: const [
-          BoxShadow(color: AppColors.cardShadow, blurRadius: 2, offset: Offset(0, 1)),
+          BoxShadow(
+            color: AppColors.cardShadow,
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
         ],
       ),
       child: Column(
@@ -376,8 +409,16 @@ class _StatsCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 14),
             child: Row(
               children: [
-                _Stat(valueKey: const Key('stat-total'), value: total, label: 'Inventoriés'),
-                _Stat(valueKey: const Key('stat-today'), value: today, label: "Aujourd'hui"),
+                _Stat(
+                  valueKey: const Key('stat-total'),
+                  value: total,
+                  label: 'Inventoriés',
+                ),
+                _Stat(
+                  valueKey: const Key('stat-today'),
+                  value: today,
+                  label: "Aujourd'hui",
+                ),
                 _Stat(
                   valueKey: const Key('stat-service'),
                   value: enService,
@@ -430,7 +471,11 @@ class _Stat extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: AppColors.inkMuted, height: 1.2),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.inkMuted,
+              height: 1.2,
+            ),
           ),
         ],
       ),
@@ -455,7 +500,7 @@ class _ListHeader extends StatelessWidget {
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.primary50,
+            color: AppColors.secondary50,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Padding(
@@ -463,7 +508,7 @@ class _ListHeader extends StatelessWidget {
             child: Text(
               '$count',
               style: const TextStyle(
-                color: AppColors.primary800,
+                color: AppColors.secondary700,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
               ),
@@ -495,7 +540,10 @@ class _EmptyInventory extends StatelessWidget {
             Text(
               'Aucun bien inventorié pour le moment.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -529,14 +577,18 @@ class _AssetTile extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: entry.review ? const Color(0xFFFDF2F4) : AppColors.primary50,
+                color: entry.review
+                    ? const Color(0xFFFDF2F4)
+                    : AppColors.primary50,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: SizedBox(
                 width: 48,
                 height: 48,
                 child: Icon(
-                  entry.kind == 'Inventorié' ? Icons.fact_check_outlined : Icons.inventory_2_outlined,
+                  entry.kind == 'Inventorié'
+                      ? Icons.fact_check_outlined
+                      : Icons.inventory_2_outlined,
                   color: entry.review ? AppColors.danger : AppColors.primary500,
                 ),
               ),
@@ -550,19 +602,28 @@ class _AssetTile extends StatelessWidget {
                     entry.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     entry.subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.inkMuted, fontSize: 13),
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     formatTimestamp(entry.at),
-                    style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -570,7 +631,12 @@ class _AssetTile extends StatelessWidget {
             const SizedBox(width: 8),
             _Tag(
               label: entry.kind,
-              color: entry.kind == 'Inventorié' ? AppColors.primary500 : AppColors.success,
+              foreground: entry.kind == 'Inventorié'
+                  ? AppColors.secondary700
+                  : AppColors.success,
+              background: entry.kind == 'Inventorié'
+                  ? AppColors.secondary50
+                  : AppColors.success.withValues(alpha: 0.12),
             ),
           ],
         ),
@@ -579,25 +645,33 @@ class _AssetTile extends StatelessWidget {
   }
 }
 
-
 class _Tag extends StatelessWidget {
-  const _Tag({required this.label, required this.color});
+  const _Tag({
+    required this.label,
+    required this.foreground,
+    required this.background,
+  });
 
   final String label;
-  final Color color;
+  final Color foreground;
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: background,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           label,
-          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            color: foreground,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

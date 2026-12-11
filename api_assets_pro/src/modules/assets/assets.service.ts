@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { FirebasePhotoService } from '../../common/firebase/firebase-photo.service';
 import { DepreciationMethod } from '../../common/enums/depreciation-method.enum';
 import {
   assetDateError,
@@ -62,9 +63,10 @@ export class AssetsService {
     private readonly barcodes: BarcodesService,
     private readonly documents: DocumentsService,
     private readonly audit: AuditService,
+    private readonly photos: FirebasePhotoService,
   ) {}
 
-  async create(dto: CreateAssetDto, actor: AuthenticatedUser) {
+  async create(dto: CreateAssetDto, actor: AuthenticatedUser, photo?: Buffer) {
     const scope = await this.scope.getScope(actor.userId);
     const devise = (
       dto.devise ??
@@ -73,119 +75,146 @@ export class AssetsService {
     )
       .trim()
       .toUpperCase();
-    const id = await this.dataSource.transaction(async (manager) => {
-      const place = await this.requirePlace(manager, dto.emplacementId, scope);
-      const category = await this.requireCategory(manager, dto.categorieId);
-      const statut = dto.statut ?? AssetStatus.EN_STOCK;
-      if (!creationStatusAllowed(statut)) {
-        throw unprocessable(
-          'À la création, le statut doit être EN_STOCK ou EN_SERVICE.',
+    const uploaded: { path: string | null } = { path: null };
+    let id: string;
+    try {
+      id = await this.dataSource.transaction(async (manager) => {
+        const place = await this.requirePlace(
+          manager,
+          dto.emplacementId,
+          scope,
         );
-      }
-      this.assertDates({
-        dateAcquisition: dto.dateAcquisition,
-        dateMiseEnService: dto.dateMiseEnService,
-        garantieFin: dto.garantieFin,
-      });
-      const valeurAcquisition = this.money(
-        dto.valeurAcquisition,
-        'valeurAcquisition',
-      );
-      const valeurResiduelle = this.money(
-        dto.valeurResiduelle ?? 0,
-        'valeurResiduelle',
-      );
-      if (compareMoney(valeurResiduelle, valeurAcquisition) > 0) {
-        throw unprocessable(
-          'La valeur résiduelle ne peut pas dépasser la valeur d’acquisition.',
-        );
-      }
-      const attributes = this.attributes(
-        category.nature,
-        dto.attributsSpecifiques,
-      );
-      await this.assertLinks(manager, dto, null);
-      await this.assertSerial(
-        manager,
-        dto.marque ?? null,
-        dto.numeroSerie ?? null,
-        null,
-      );
-      const year = Number(dto.dateAcquisition.slice(0, 4));
-      const sequence = await this.nextSequence(
-        manager,
-        assetSequenceKey(category.prefixe, place.siteCode, year),
-      );
-      const codeBien = formatAssetCode(
-        category.prefixe,
-        place.siteCode,
-        year,
-        sequence,
-      );
-      const depreciation = resolveDepreciation(category, {
-        mode: dto.modeAmortissement,
-        duree: dto.dureeAmortissementMois,
-        taux: this.rate(dto.tauxAmortissement),
-        coefficient:
-          dto.coefficientDegressif === undefined ||
-          dto.coefficientDegressif === null
-            ? null
-            : dto.coefficientDegressif.toFixed(2),
-      });
-      if (!/^[A-Z]{3}$/.test(devise)) {
-        throw unprocessable('La devise doit comporter 3 lettres.');
-      }
-      const inserted = await manager.insert(Asset, {
-        codeBien,
-        designation: dto.designation,
-        description: dto.description ?? null,
-        urlPhoto: dto.urlPhoto ?? null,
-        categorieId: dto.categorieId,
-        emplacementId: dto.emplacementId,
-        serviceId: dto.serviceId ?? null,
-        centreCoutId: dto.centreCoutId ?? null,
-        responsableId: dto.responsableId ?? null,
-        bienParentId: dto.bienParentId ?? null,
-        etat: dto.etat ?? AssetCondition.BON,
-        statut,
-        marque: dto.marque ?? null,
-        modele: dto.modele ?? null,
-        numeroSerie: dto.numeroSerie ?? null,
-        fournisseurId: dto.fournisseurId ?? null,
-        numeroFacture: dto.numeroFacture ?? null,
-        numeroBonCommande: dto.numeroBonCommande ?? null,
-        dateAcquisition: dto.dateAcquisition,
-        dateMiseEnService: dto.dateMiseEnService ?? null,
-        valeurAcquisition,
-        devise,
-        valeurResiduelle,
-        modeAmortissement: depreciation.mode,
-        dureeAmortissementMois: depreciation.duree,
-        tauxAmortissement: depreciation.taux,
-        coefficientDegressif: depreciation.coefficient,
-        garantieFin: dto.garantieFin ?? null,
-        attributsSpecifiques: attributes as never,
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      });
-      const id = (inserted.identifiers[0] as { id: string }).id;
-      const asset = await manager.findOneByOrFail(Asset, { id });
-      if (dto.genererCodeBarre !== false) {
-        await this.barcodes.issueInTransaction(manager, {
-          bienId: id,
-          codeBien,
-          type: BarcodeType.CODE128,
+        const category = await this.requireCategory(manager, dto.categorieId);
+        const statut = dto.statut ?? AssetStatus.EN_STOCK;
+        if (!creationStatusAllowed(statut)) {
+          throw unprocessable(
+            'À la création, le statut doit être EN_STOCK ou EN_SERVICE.',
+          );
+        }
+        this.assertDates({
+          dateAcquisition: dto.dateAcquisition,
+          dateMiseEnService: dto.dateMiseEnService,
+          garantieFin: dto.garantieFin,
         });
-      }
-      await this.audit.record(manager, {
-        bienId: id,
-        action: AuditAction.CREATION,
-        before: null,
-        after: this.snapshot(asset),
+        const valeurAcquisition = this.money(
+          dto.valeurAcquisition,
+          'valeurAcquisition',
+        );
+        const valeurResiduelle = this.money(
+          dto.valeurResiduelle ?? 0,
+          'valeurResiduelle',
+        );
+        if (compareMoney(valeurResiduelle, valeurAcquisition) > 0) {
+          throw unprocessable(
+            'La valeur résiduelle ne peut pas dépasser la valeur d’acquisition.',
+          );
+        }
+        const attributes = this.attributes(
+          category.nature,
+          dto.attributsSpecifiques,
+        );
+        await this.assertLinks(manager, dto, null);
+        await this.assertSerial(
+          manager,
+          dto.marque ?? null,
+          dto.numeroSerie ?? null,
+          null,
+        );
+        const year = Number(dto.dateAcquisition.slice(0, 4));
+        const sequence = await this.nextSequence(
+          manager,
+          assetSequenceKey(category.prefixe, place.siteCode, year),
+        );
+        const codeBien = formatAssetCode(
+          category.prefixe,
+          place.siteCode,
+          year,
+          sequence,
+        );
+        const depreciation = resolveDepreciation(category, {
+          mode: dto.modeAmortissement,
+          duree: dto.dureeAmortissementMois,
+          taux: this.rate(dto.tauxAmortissement),
+          coefficient:
+            dto.coefficientDegressif === undefined ||
+            dto.coefficientDegressif === null
+              ? null
+              : dto.coefficientDegressif.toFixed(2),
+        });
+        if (!/^[A-Z]{3}$/.test(devise)) {
+          throw unprocessable('La devise doit comporter 3 lettres.');
+        }
+        const inserted = await manager.insert(Asset, {
+          codeBien,
+          designation: dto.designation,
+          description: dto.description ?? null,
+          urlPhoto: dto.urlPhoto ?? null,
+          categorieId: dto.categorieId,
+          emplacementId: dto.emplacementId,
+          serviceId: dto.serviceId ?? null,
+          centreCoutId: dto.centreCoutId ?? null,
+          responsableId: dto.responsableId ?? null,
+          bienParentId: dto.bienParentId ?? null,
+          etat: dto.etat ?? AssetCondition.BON,
+          statut,
+          marque: dto.marque ?? null,
+          modele: dto.modele ?? null,
+          numeroSerie: dto.numeroSerie ?? null,
+          fournisseurId: dto.fournisseurId ?? null,
+          numeroFacture: dto.numeroFacture ?? null,
+          numeroBonCommande: dto.numeroBonCommande ?? null,
+          dateAcquisition: dto.dateAcquisition,
+          dateMiseEnService: dto.dateMiseEnService ?? null,
+          valeurAcquisition,
+          devise,
+          valeurResiduelle,
+          modeAmortissement: depreciation.mode,
+          dureeAmortissementMois: depreciation.duree,
+          tauxAmortissement: depreciation.taux,
+          coefficientDegressif: depreciation.coefficient,
+          garantieFin: dto.garantieFin ?? null,
+          attributsSpecifiques: attributes as never,
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        });
+        const id = (inserted.identifiers[0] as { id: string }).id;
+        if (photo) {
+          const stored = await this.photos.upload(id, photo);
+          uploaded.path = stored.path;
+          await manager.update(Asset, { id }, { urlPhoto: stored.url });
+        }
+        const asset = await manager.findOneByOrFail(Asset, { id });
+        if (dto.genererCodeBarre !== false) {
+          await this.barcodes.issueInTransaction(manager, {
+            bienId: id,
+            codeBien,
+            type: BarcodeType.CODE128,
+          });
+        }
+        await this.audit.record(manager, {
+          bienId: id,
+          action: AuditAction.CREATION,
+          before: null,
+          after: this.snapshot(asset),
+        });
+        return id;
       });
-      return id;
-    });
+    } catch (error) {
+      await this.discardUploaded(uploaded.path);
+      throw error;
+    }
     return this.findOne(id, actor);
+  }
+
+  private async discardUploaded(objectPath: string | null): Promise<void> {
+    if (!objectPath) {
+      return;
+    }
+    try {
+      await this.photos.remove(objectPath);
+    } catch {
+      // The original failure stays visible. The object can be removed later.
+    }
   }
 
   async findAll(query: AssetsQueryDto, actor: AuthenticatedUser) {
@@ -477,7 +506,11 @@ export class AssetsService {
         throw conflict(
           'CODE_BARRE_EXISTANT',
           'Ce bien a déjà un code-barres : passez par la sortie pour le retirer du patrimoine.',
-          { dependances: [{ table: 'codes_barres', nombre: Number(usage?.codes_barres) }] },
+          {
+            dependances: [
+              { table: 'codes_barres', nombre: Number(usage?.codes_barres) },
+            ],
+          },
         );
       }
       const reasons: Record<string, string> = {

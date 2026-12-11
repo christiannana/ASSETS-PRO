@@ -22,7 +22,7 @@ Lectures obligatoires avant la phase 0 :
 
 - Nom affiché : **ASSETS PRO**. Nom technique du dépôt : `admin_assets_pro`.
 - Langue de l'interface : **français**. Formats : dates `jj/mm/aaaa`, montants avec séparateur de milliers et deux décimales, devise affichée à côté (souvent `XAF`, jamais codée en dur comme seule devise).
-- Logo déjà déposé : `public/brand/logo.png` (engrenage bleu, dollar vert). Ne pas le redessiner, ne pas le recolorer. L'utiliser dans la barre latérale, l'écran de connexion et le favicon (le favicon peut rester une version réduite du même fichier).
+- Logo : `public/brand/logo.png` (A acier et or, fond transparent). L'utiliser dans la barre latérale, les écrans d'authentification et le favicon. Ne pas le redessiner.
 - Public : les cinq rôles de l'API. L'écran s'adapte aux permissions de `GET /auth/me`. Un bouton d'action sans la permission correspondante n'est pas rendu. L'API reste l'autorité : un 403 ou un 404 est un cas normal, pas un bug à masquer par un contournement.
 
 ### 0.2 Design
@@ -51,7 +51,7 @@ Couleur primaire imposée : **`#0F6CBD`**.
 | `warning` | `#B86E00` | avertissements |
 | `danger` | `#C4314B` | suppressions, erreurs |
 
-Le vert du dollar dans le logo n'est pas une seconde couleur de marque. Ne pas peindre l'application en vert.
+L'or du logo n'est pas une couleur d'interface. Les boutons, les liens et l'item de menu actif restent `#0F6CBD`.
 
 Densité : **compacte et soignée**, pas une page marketing et pas une interface minuscule illisible.
 
