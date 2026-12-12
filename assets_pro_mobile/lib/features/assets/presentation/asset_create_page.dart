@@ -6,8 +6,13 @@ import '../../../core/app_scope.dart';
 import '../../../core/photos/asset_photo_compressor.dart';
 import '../../../core/photos/asset_photo_pipeline.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/form/form_section.dart';
+import '../../../core/widgets/form/form_decoration.dart';
+import '../../../core/widgets/form/picker_field.dart';
 import '../../../core/widgets/photo_capture_field.dart';
 import '../../../core/widgets/request_error_dialog.dart';
+import '../../inventory/domain/formats.dart';
+import '../domain/asset_options.dart';
 
 class AssetCreatePage extends StatefulWidget {
   const AssetCreatePage({this.scannedCode, super.key});
@@ -23,6 +28,7 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   final _designation = TextEditingController();
   final _valeur = TextEditingController();
   final _photos = AssetPhotoPipeline();
+  final _scroll = ScrollController();
   List<NamedRef> _categories = const [];
   List<NamedRef> _sites = const [];
   List<NamedRef> _zones = const [];
@@ -38,24 +44,65 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   String? _createdId;
   DateTime _date = DateTime.now();
   var _loading = true;
+  var _loadingZones = false;
+  var _loadingPlaces = false;
   var _preparingPhoto = false;
   var _saving = false;
+  var _submitted = false;
   String? _error;
 
   bool get _fromScan => widget.scannedCode != null;
 
+  num? get _amount => num.tryParse(
+    _valeur.text.trim().replaceAll(',', '.').replaceAll(' ', ''),
+  );
+
+  String? get _designationError =>
+      _submitted && _designation.text.trim().isEmpty
+      ? 'Saisissez la désignation du bien.'
+      : null;
+
+  String? get _valueError => _submitted && _amount == null
+      ? 'Saisissez un montant valide, par exemple 150000.'
+      : null;
+
+  String? get _categoryError =>
+      _submitted && _categorieId == null ? 'Choisissez une catégorie.' : null;
+
+  /// Only the first missing level of site > zone > place is flagged.
+  String? _placeError(String level) {
+    if (!_submitted || _emplacementId != null) return null;
+    final missing = _siteId == null
+        ? 'site'
+        : (_zoneId == null ? 'zone' : 'emplacement');
+    if (missing != level) return null;
+    return level == 'emplacement'
+        ? 'Choisissez l’emplacement du bien.'
+        : 'Choisissez d’abord le $level.';
+  }
+
+  String? get _photoError =>
+      _submitted && _photoPath == null ? 'La photo est obligatoire.' : null;
+
   @override
   void initState() {
     super.initState();
+    _designation.addListener(_refresh);
+    _valeur.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
+  }
+
+  void _refresh() {
+    if (_submitted && mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _designation.dispose();
     _valeur.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -87,16 +134,24 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       _emplacementId = null;
       _zones = const [];
       _places = const [];
+      _loadingZones = id != null;
+      _loadingPlaces = false;
     });
     if (id == null) return;
     try {
       final zones = await AppScope.of(context).api.zones(id);
-      if (!mounted) return;
-      setState(() => _zones = zones);
+      if (!mounted || _siteId != id) return;
+      setState(() {
+        _zones = zones;
+        _loadingZones = false;
+      });
     } catch (error) {
       if (!mounted) return;
       final failure = error is ApiException ? error : ApiException.unexpected;
-      setState(() => _error = failure.message);
+      setState(() {
+        _error = failure.message;
+        _loadingZones = false;
+      });
       await presentRequestError(context, failure);
     }
   }
@@ -106,16 +161,23 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       _zoneId = id;
       _emplacementId = null;
       _places = const [];
+      _loadingPlaces = id != null;
     });
     if (id == null) return;
     try {
       final places = await AppScope.of(context).api.places(id);
-      if (!mounted) return;
-      setState(() => _places = places);
+      if (!mounted || _zoneId != id) return;
+      setState(() {
+        _places = places;
+        _loadingPlaces = false;
+      });
     } catch (error) {
       if (!mounted) return;
       final failure = error is ApiException ? error : ApiException.unexpected;
-      setState(() => _error = failure.message);
+      setState(() {
+        _error = failure.message;
+        _loadingPlaces = false;
+      });
       await presentRequestError(context, failure);
     }
   }
@@ -169,18 +231,23 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
 
   Future<void> _save() async {
     final designation = _designation.text.trim();
-    final amount = num.tryParse(
-      _valeur.text.trim().replaceAll(',', '.').replaceAll(' ', ''),
-    );
+    final amount = _amount;
+    setState(() => _submitted = true);
     if (designation.isEmpty ||
         _categorieId == null ||
         _emplacementId == null ||
         amount == null ||
         _photoPath == null) {
       setState(
-        () => _error =
-            'La désignation, la catégorie, l’emplacement, la valeur et la photo sont requis.',
+        () => _error = 'Complétez les champs signalés en rouge pour continuer.',
       );
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
       return;
     }
     setState(() {
@@ -188,8 +255,7 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       _error = null;
     });
     final api = AppScope.of(context).api;
-    final date =
-        '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}';
+    final date = toIsoDate(_date);
     try {
       _createdId ??= await api.createAsset(
         designation: designation,
@@ -232,186 +298,182 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              controller: _scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                if (_fromScan)
-                  _Note(
+                if (_fromScan) ...[
+                  FormNote(
                     text:
                         'Le code ${widget.scannedCode} ne correspond à aucun bien. La photo sera enregistrée sur le bien, puis sur le constat.',
                   ),
-                if (_error != null) ...[
-                  Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: AppColors.danger,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                 ],
-                TextField(
-                  key: const Key('field-designation'),
-                  controller: _designation,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Désignation'),
-                ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'Catégorie',
-                  value: _categorieId,
-                  items: _categories,
-                  onChanged: (value) => setState(() => _categorieId = value),
-                ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'Site',
-                  value: _siteId,
-                  items: _sites,
-                  onChanged: _onSite,
-                ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'Zone',
-                  value: _zoneId,
-                  items: _zones,
-                  onChanged: _onZone,
-                ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'Emplacement',
-                  value: _emplacementId,
-                  items: _places,
-                  onChanged: (value) => setState(() => _emplacementId = value),
-                ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'État',
-                  value: _etat,
-                  items: const [
-                    NamedRef(id: 'NEUF', label: 'Neuf'),
-                    NamedRef(id: 'BON', label: 'Bon'),
-                    NamedRef(id: 'USAGE', label: 'Usagé'),
-                    NamedRef(id: 'DEFECTUEUX', label: 'Défectueux'),
-                    NamedRef(id: 'HORS_SERVICE', label: 'Hors service'),
+                if (_error != null) ...[
+                  FormErrorBanner(message: _error!),
+                  const SizedBox(height: 16),
+                ],
+                FormSectionCard(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Identification',
+                  children: [
+                    TextField(
+                      key: const Key('field-designation'),
+                      controller: _designation,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      decoration: appFieldDecoration(
+                        label: 'Désignation',
+                        icon: Icons.edit_outlined,
+                        errorText: _designationError,
+                      ),
+                    ),
+                    PickerField(
+                      key: const Key('field-categorie'),
+                      label: 'Catégorie',
+                      icon: Icons.category_outlined,
+                      sheetTitle: 'Choisir une catégorie',
+                      options: _categories,
+                      valueId: _categorieId,
+                      errorText: _categoryError,
+                      emptyHint: 'Aucune catégorie disponible',
+                      onSelected: (option) =>
+                          setState(() => _categorieId = option.id),
+                    ),
                   ],
-                  onChanged: (value) => setState(() => _etat = value ?? 'BON'),
                 ),
-                const SizedBox(height: 12),
-                _Select(
-                  label: 'Statut',
-                  value: _statut,
-                  items: const [
-                    NamedRef(id: 'EN_STOCK', label: 'En stock'),
-                    NamedRef(id: 'EN_SERVICE', label: 'En service'),
+                const SizedBox(height: 16),
+                FormSectionCard(
+                  icon: Icons.place_outlined,
+                  title: 'Localisation',
+                  subtitle: 'Site, zone puis emplacement du bien.',
+                  children: [
+                    PickerField(
+                      key: const Key('field-site'),
+                      label: 'Site',
+                      icon: Icons.apartment_outlined,
+                      sheetTitle: 'Choisir un site',
+                      options: _sites,
+                      valueId: _siteId,
+                      errorText: _placeError('site'),
+                      emptyHint: 'Aucun site disponible',
+                      onSelected: (option) => _onSite(option.id),
+                    ),
+                    PickerField(
+                      key: const Key('field-zone'),
+                      label: 'Zone',
+                      icon: Icons.map_outlined,
+                      sheetTitle: 'Choisir une zone',
+                      options: _zones,
+                      valueId: _zoneId,
+                      enabled: _siteId != null,
+                      loading: _loadingZones,
+                      disabledHint: 'Choisissez d’abord un site',
+                      emptyHint: 'Aucune zone sur ce site',
+                      errorText: _placeError('zone'),
+                      onSelected: (option) => _onZone(option.id),
+                    ),
+                    PickerField(
+                      key: const Key('field-emplacement'),
+                      label: 'Emplacement',
+                      icon: Icons.pin_drop_outlined,
+                      sheetTitle: 'Choisir un emplacement',
+                      options: _places,
+                      valueId: _emplacementId,
+                      enabled: _zoneId != null,
+                      loading: _loadingPlaces,
+                      disabledHint: 'Choisissez d’abord une zone',
+                      emptyHint: 'Aucun emplacement dans cette zone',
+                      errorText: _placeError('emplacement'),
+                      onSelected: (option) =>
+                          setState(() => _emplacementId = option.id),
+                    ),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _statut = value ?? 'EN_STOCK'),
                 ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Date d’acquisition'),
-                  subtitle: Text(
-                    '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}',
-                  ),
-                  trailing: const Icon(
-                    Icons.calendar_today,
-                    color: AppColors.primary500,
-                  ),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _date,
-                      firstDate: DateTime(1990),
-                      lastDate: DateTime.now(),
-                    );
-                    if (picked != null) setState(() => _date = picked);
-                  },
+                const SizedBox(height: 16),
+                FormSectionCard(
+                  icon: Icons.fact_check_outlined,
+                  title: 'État et statut',
+                  children: [
+                    PickerField(
+                      key: const Key('field-etat'),
+                      label: 'État',
+                      icon: Icons.health_and_safety_outlined,
+                      sheetTitle: 'Choisir l’état',
+                      options: assetConditions,
+                      valueId: _etat,
+                      leadingBuilder: conditionLeading,
+                      onSelected: (option) => setState(() => _etat = option.id),
+                    ),
+                    PickerField(
+                      key: const Key('field-statut'),
+                      label: 'Statut',
+                      icon: Icons.flag_outlined,
+                      sheetTitle: 'Choisir le statut',
+                      options: assetStatuses,
+                      valueId: _statut,
+                      onSelected: (option) =>
+                          setState(() => _statut = option.id),
+                    ),
+                  ],
                 ),
-                TextField(
-                  controller: _valeur,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Valeur d’acquisition (XAF)',
-                  ),
+                const SizedBox(height: 16),
+                FormSectionCard(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Acquisition',
+                  children: [
+                    TapField(
+                      key: const Key('field-date'),
+                      label: 'Date d’acquisition',
+                      icon: Icons.event_outlined,
+                      trailingIcon: Icons.calendar_today_outlined,
+                      valueText: formatIsoDate(toIsoDate(_date)),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(1990),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) setState(() => _date = picked);
+                      },
+                    ),
+                    TextField(
+                      key: const Key('field-valeur'),
+                      controller: _valeur,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: appFieldDecoration(
+                        label: 'Valeur d’acquisition',
+                        icon: Icons.payments_outlined,
+                        suffixText: 'XAF',
+                        errorText: _valueError,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 PhotoCaptureField(
                   path: _photoPath,
                   busy: _preparingPhoto,
+                  errorText: _photoError,
                   onCapture: _takePhoto,
                   onRecrop: _photoSourcePath == null ? null : _recropPhoto,
                 ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  key: const Key('save-asset'),
-                  onPressed: _saving || _preparingPhoto ? null : _save,
-                  child: Text(
-                    _saving
-                        ? 'Enregistrement…'
-                        : (_fromScan
-                              ? 'Créer et inventorier'
-                              : 'Créer le bien'),
-                  ),
-                ),
               ],
             ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.primary50,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.line),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            text,
-            style: const TextStyle(color: AppColors.primary900, height: 1.35),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Select extends StatelessWidget {
-  const _Select({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String? value;
-  final List<NamedRef> items;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: items.any((item) => item.id == value) ? value : null,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        for (final item in items)
-          DropdownMenuItem(value: item.id, child: Text(item.label)),
-      ],
-      onChanged: items.isEmpty ? null : onChanged,
+      bottomNavigationBar: _loading
+          ? null
+          : FormActionBar(
+              buttonKey: const Key('save-asset'),
+              busy: _saving,
+              icon: _fromScan ? Icons.qr_code_scanner : Icons.check,
+              label: _saving
+                  ? 'Enregistrement…'
+                  : (_fromScan ? 'Créer et inventorier' : 'Créer le bien'),
+              onPressed: _saving || _preparingPhoto ? null : _save,
+            ),
     );
   }
 }

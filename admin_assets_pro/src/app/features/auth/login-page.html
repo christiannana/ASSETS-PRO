@@ -1,37 +1,71 @@
 <main class="stage">
-  <section class="brand">
-    <div>
-      <p class="kicker">Administration du patrimoine</p>
-      <h1>ASSETS PRO</h1>
-      <p class="lead">Biens, mouvements et valeur comptable, au même endroit.</p>
+  <div class="scene" aria-hidden="true"></div>
+
+  <section class="brand" aria-labelledby="brand-title">
+    <div class="brand-top">
+      <span class="logo-tile">
+        <img ngSrc="/brand/logo.png" width="308" height="258" alt="" priority />
+      </span>
+      <span class="brand-name">ASSETS PRO</span>
     </div>
+
+    <div class="brand-body">
+      <p class="kicker">Administration du patrimoine</p>
+      <h1 id="brand-title">Votre patrimoine, <span class="accent">maîtrisé</span> de bout en bout.</h1>
+      <p class="lead">Biens, mouvements et valeur comptable, au même endroit.</p>
+
+      <ul class="values">
+        <li>
+          <span class="value-icon"><app-icon name="inventory_2" /></span>
+          <span>Inventaire et traçabilité des biens en temps réel</span>
+        </li>
+        <li>
+          <span class="value-icon"><app-icon name="qr_code_scanner" /></span>
+          <span>Mouvements et inventaires par code-barres</span>
+        </li>
+        <li>
+          <span class="value-icon"><app-icon name="payments" /></span>
+          <span>Valeur comptable et amortissements maîtrisés</span>
+        </li>
+      </ul>
+    </div>
+
+    <footer class="brand-foot">
+      <span class="partner">
+        <img ngSrc="/brand/powers-dre.png" width="406" height="113" alt="Powers Doctor Evidence" />
+      </span>
+    </footer>
   </section>
 
   <section class="panel">
-    <form (submit)="submit($event)" novalidate>
+    <form (submit)="submit($event)" novalidate aria-labelledby="login-title">
       <header class="form-head">
-        <img src="/brand/logo.png" width="308" height="258" alt="" />
-        <div>
-          <h2>Connexion</h2>
-          <p class="subtitle">Saisissez les identifiants de votre compte.</p>
-        </div>
+        <span class="form-mark" aria-hidden="true"><app-icon name="lock" /></span>
+        <h2 id="login-title">Bienvenue</h2>
+        <p class="subtitle">Connectez-vous pour accéder à l'administration.</p>
       </header>
 
       @if (erreur()) {
-        <p class="notice" role="alert">{{ erreur() }}</p>
+        <p class="notice" role="alert">
+          <app-icon name="error" />
+          <span>{{ erreur() }}</span>
+        </p>
       }
 
       <div class="field" [class.is-invalid]="emailInvalid()">
-        <label for="email">E-mail</label>
-        <input
-          id="email"
-          type="email"
-          autocomplete="username"
-          placeholder="nom@organisation.fr"
-          [formField]="loginForm.email"
-          [attr.aria-invalid]="emailInvalid()"
-          [attr.aria-describedby]="emailInvalid() ? 'email-error' : null"
-        />
+        <label for="email">Adresse e-mail</label>
+        <div class="control">
+          <app-icon class="lead-icon" name="mail" />
+          <input
+            id="email"
+            type="email"
+            autocomplete="username"
+            placeholder="nom@organisation.fr"
+            [formField]="loginForm.email"
+            [attr.aria-invalid]="emailInvalid()"
+            [attr.aria-describedby]="emailInvalid() ? 'email-error' : null"
+          />
+        </div>
         @if (emailInvalid()) {
           <small id="email-error">{{ firstError('email') }}</small>
         }
@@ -39,7 +73,8 @@
 
       <div class="field" [class.is-invalid]="passwordInvalid()">
         <label for="password">Mot de passe</label>
-        <div class="password">
+        <div class="control">
+          <app-icon class="lead-icon" name="lock" />
           <input
             id="password"
             autocomplete="current-password"
@@ -47,7 +82,10 @@
             [type]="passwordVisible() ? 'text' : 'password'"
             [formField]="loginForm.motDePasse"
             [attr.aria-invalid]="passwordInvalid()"
-            [attr.aria-describedby]="passwordInvalid() ? 'password-error' : null"
+            [attr.aria-describedby]="passwordInvalid() ? 'password-error' : capsLock() ? 'caps-hint' : null"
+            (keydown)="trackCapsLock($event)"
+            (keyup)="trackCapsLock($event)"
+            (blur)="trackCapsLock(null)"
           />
           <button
             class="reveal"
@@ -63,12 +101,27 @@
         @if (passwordInvalid()) {
           <small id="password-error">{{ firstError('motDePasse') }}</small>
         }
+        @if (capsLock()) {
+          <small class="hint" id="caps-hint" role="status">Verr. Maj. est activé.</small>
+        }
       </div>
 
       <button class="submit" type="submit" [disabled]="loginForm().invalid() || pending()">
-        {{ pending() ? 'Connexion…' : 'Se connecter' }}
+        @if (pending()) {
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Connexion…</span>
+        } @else {
+          <span>Se connecter</span>
+          <app-icon name="arrow_forward" />
+        }
       </button>
-      <a class="quiet" routerLink="/mot-de-passe-oublie">Mot de passe oublié</a>
+
+      <a class="quiet" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
     </form>
+
+    <p class="assurance">
+      <app-icon name="security" />
+      <span>Accès réservé aux utilisateurs autorisés. Besoin d'aide ? Contactez votre administrateur.</span>
+    </p>
   </section>
 </main>

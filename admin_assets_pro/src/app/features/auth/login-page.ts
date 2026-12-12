@@ -1,3 +1,4 @@
+import { NgOptimizedImage } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormField, email, form, required } from '@angular/forms/signals';
@@ -7,7 +8,7 @@ import { Icon } from '../../core/ui/icon';
 
 @Component({
   selector: 'app-login-page',
-  imports: [RouterLink, FormField, Icon],
+  imports: [RouterLink, FormField, Icon, NgOptimizedImage],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })
@@ -24,9 +25,14 @@ export class LoginPage {
     required(path.motDePasse, { message: 'Le mot de passe est requis.' });
   });
   protected readonly passwordVisible = signal(false);
+  protected readonly capsLock = signal(false);
 
   protected togglePassword(): void {
     this.passwordVisible.update((value) => !value);
+  }
+
+  protected trackCapsLock(event: KeyboardEvent | null): void {
+    this.capsLock.set(event?.getModifierState?.('CapsLock') ?? false);
   }
 
   protected emailInvalid(): boolean {

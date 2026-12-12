@@ -5,7 +5,7 @@ abstract final class AppColors {
   static const primary50 = Color(0xFFE7EEF5);
   static const primary100 = Color(0xFFD3DEEB);
   static const primary200 = Color(0xFFA0B1C5);
-  static const primary500 = Color(0xFF2C517E);
+  static const primary500 = Color.fromARGB(255, 46, 98, 160);
   static const primary600 = Color(0xFF24456C);
   static const primary800 = Color(0xFF1B334F);
   static const primary900 = Color(0xFF15273C);
@@ -20,6 +20,10 @@ abstract final class AppColors {
   static const ink = Color(0xFF1B2430);
   static const inkMuted = Color(0xFF5C6B7A);
   static const line = Color(0xFFE1E7EE);
+
+  /// Field outline, about 3.4:1 against white (WCAG non-text contrast).
+  static const fieldBorder = Color(0xFF7C8DA0);
+  static const dangerSurface = Color(0xFFFDECEF);
   static const success = Color(0xFF0F7B4C);
   static const warning = Color(0xFFB86E00);
   static const danger = Color(0xFFC4314B);

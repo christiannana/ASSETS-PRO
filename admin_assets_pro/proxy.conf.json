@@ -1,7 +1,7 @@
 {
   "/api": {
-    "target": "https://assets-pro-api-799227144767.us-east1.run.app",
-    "secure": false
+    "target": "http://localhost:3000",
+    "secure": false,
+    "changeOrigin": true
   }
 }
-
