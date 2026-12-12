@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { apiBase } from './api-base';
 import { QueryValue, toHttpParams } from './http-params';
 
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private readonly http = inject(HttpClient);
-  private readonly prefix = '/api/v1';
+  private readonly prefix = apiBase;
 
   get<T>(path: string, query?: Record<string, QueryValue>): Observable<T> {
     return this.http.get<T>(this.url(path), { params: toHttpParams(query) });

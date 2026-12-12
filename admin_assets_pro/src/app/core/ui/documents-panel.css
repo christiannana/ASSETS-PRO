@@ -202,13 +202,6 @@ tbody tr:last-child td {
 .menu button:hover {
   background: #f4f7fb;
 }
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
 
 .frozen {
   margin: 0 0 12px;

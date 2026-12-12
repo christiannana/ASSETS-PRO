@@ -2,6 +2,7 @@ import { HttpBackend, HttpClient, HttpContextToken, HttpErrorResponse, HttpInter
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
+import { apiBase } from '../api/api-base';
 import { readCode, toApiError } from '../api/api-error';
 import { AuthTokens } from '../api/models/auth';
 import { SessionStore } from './session-store';
@@ -71,7 +72,7 @@ async function performRefresh(session: SessionStore, backend: HttpBackend): Prom
   const http = new HttpClient(backend);
   try {
     const tokens = await new Promise<AuthTokens>((resolve, reject) => {
-      http.post<AuthTokens>('/api/v1/auth/refresh', { refreshToken }).subscribe({
+      http.post<AuthTokens>(`${apiBase}/auth/refresh`, { refreshToken }).subscribe({
         next: resolve,
         error: reject,
       });
