@@ -122,6 +122,25 @@ void main() {
     expect(find.byKey(const Key('login-busy')), findsNothing);
   });
 
+  testWidgets('l’icône de notification ouvre la page des notifications', (
+    tester,
+  ) async {
+    await tester.pumpWidget(AssetsProRoot(api: fakeApi()));
+    await signIn(tester);
+
+    await tester.tap(find.byKey(const Key('app-bar-notifications')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(
+      find.text(
+        'Aucune notification. Les biens défectueux ou hors service apparaissent ici.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(BackButton), findsOneWidget);
+  });
+
   test('un délai sans réponse devient une erreur de délai', () {
     final failure = failureFromDio(
       DioException(

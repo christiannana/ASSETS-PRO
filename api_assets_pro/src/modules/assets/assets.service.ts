@@ -600,35 +600,43 @@ export class AssetsService {
       SETTING_KEYS.TAILLE_MAX_UPLOAD_MO,
       20,
     );
-    return this.dataSource.transaction(async (manager) => {
-      await this.visibleEntity(manager, id, actor);
-      const document = await this.documents.attach(manager, {
-        link: DOCUMENT_LINKS.bien,
-        ownerId: id,
-        ownerLabel: 'ce bien',
-        file: { originalName: file.originalname, buffer: file.buffer },
-        typeDocument: typeDocument as DocumentType,
-        description,
-        userId: actor.userId,
-        maxBytes: maxMo * 1024 * 1024,
-      });
-      await this.audit.record(manager, {
-        bienId: id,
-        action: AuditAction.AJOUT_DOCUMENT,
-        before: null,
-        after: {
-          documentId: document.id,
+    const uploaded: { path: string | null } = { path: null };
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        await this.visibleEntity(manager, id, actor);
+        const attached = await this.documents.attach(manager, {
+          link: DOCUMENT_LINKS.bien,
+          ownerId: id,
+          ownerLabel: 'ce bien',
+          file: { originalName: file.originalname, buffer: file.buffer },
+          typeDocument: typeDocument as DocumentType,
+          description,
+          userId: actor.userId,
+          maxBytes: maxMo * 1024 * 1024,
+        });
+        uploaded.path = attached.createdObjectPath;
+        const document = attached.document;
+        await this.audit.record(manager, {
+          bienId: id,
+          action: AuditAction.AJOUT_DOCUMENT,
+          before: null,
+          after: {
+            documentId: document.id,
+            nomOriginal: document.nomOriginal,
+            typeDocument: document.typeDocument,
+          },
+        });
+        return {
+          id: document.id,
           nomOriginal: document.nomOriginal,
           typeDocument: document.typeDocument,
-        },
+          tailleOctets: document.tailleOctets,
+        };
       });
-      return {
-        id: document.id,
-        nomOriginal: document.nomOriginal,
-        typeDocument: document.typeDocument,
-        tailleOctets: document.tailleOctets,
-      };
-    });
+    } catch (error) {
+      await this.documents.discardUploaded(uploaded.path);
+      throw error;
+    }
   }
 
   async restore(id: string, actor: AuthenticatedUser) {

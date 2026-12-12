@@ -12,6 +12,7 @@ import {
   mimeOf,
   RecognizedFile,
 } from '../../common/files/file-signature';
+import { FirebaseStorageService } from '../../common/firebase/firebase-storage.service';
 import { StorageService } from '../../common/storage/local-storage.service';
 import { conflict } from '../../common/referentials/http';
 import { Document } from './entities/document.entity';
@@ -62,19 +63,28 @@ export interface DetachDocumentInput {
   documentId: string;
 }
 
+export interface AttachedDocument {
+  document: Document;
+  /** Object created in Firebase for this call. Null when an existing file is reused. */
+  createdObjectPath: string | null;
+}
+
 /**
  * Stores, de-duplicates and links documents. It knows nothing about its owners:
  * the calling module checks visibility and writes its own audit trail.
  */
 @Injectable()
 export class DocumentsService {
-  constructor(private readonly storage: StorageService) {}
+  constructor(
+    private readonly storage: StorageService,
+    private readonly firebase: FirebaseStorageService,
+  ) {}
 
   /** Validates the file, stores it (once per SHA-256) and links it to the owner. */
   async attach(
     manager: EntityManager,
     input: AttachDocumentInput,
-  ): Promise<Document> {
+  ): Promise<AttachedDocument> {
     const { link, ownerId, file, typeDocument, description, userId } = input;
     const originalName = filenameFromMultipart(file.originalName);
     const stored = { ...file, originalName };
@@ -103,14 +113,20 @@ export class DocumentsService {
         `Ce document est déjà joint à ${input.ownerLabel}.`,
       );
     }
-    const [shared] = await manager.query<{ id: string }[]>(
-      `SELECT id FROM documents
+    const remote = link.table === 'biens_documents';
+    const [shared] = await manager.query<{ id: string; nomStockage: string }[]>(
+      `SELECT id, nom_stockage AS "nomStockage" FROM documents
        WHERE hash_sha256 = $1 AND deleted_at IS NULL
        LIMIT 1`,
       [hash],
     );
-    const documentId = shared
-      ? shared.id
+    const reusable =
+      shared && (!remote || isRemoteDocument(shared.nomStockage))
+        ? shared
+        : undefined;
+    let createdObjectPath: string | null = null;
+    const documentId = reusable
+      ? reusable.id
       : await this.storeNew(
           manager,
           stored,
@@ -119,17 +135,29 @@ export class DocumentsService {
           typeDocument,
           description,
           userId,
-        );
-    await manager.query(
-      `INSERT INTO ${link.table} (${link.ownerColumn}, document_id) VALUES ($1, $2)`,
-      [ownerId, documentId],
-    );
-    return manager.findOneByOrFail(Document, { id: documentId });
+          remote ? ownerId : null,
+        ).then((storedFile) => {
+          createdObjectPath = storedFile.createdObjectPath;
+          return storedFile.id;
+        });
+    try {
+      await manager.query(
+        `INSERT INTO ${link.table} (${link.ownerColumn}, document_id) VALUES ($1, $2)`,
+        [ownerId, documentId],
+      );
+    } catch (error) {
+      await this.discardUploaded(createdObjectPath);
+      throw error;
+    }
+    return {
+      document: await manager.findOneByOrFail(Document, { id: documentId }),
+      createdObjectPath,
+    };
   }
 
   /**
    * Removes the link; a document left without any link (asset or transfer)
-   * is soft-deleted. Its file stays on disk so that it can be restored.
+   * is soft-deleted. Its file stays in storage so that it can be restored.
    * Returns false when the owner had no such document.
    */
   async detach(
@@ -165,10 +193,25 @@ export class DocumentsService {
     return true;
   }
 
+  /** Drops a Firebase object left behind when the database transaction rolls back. */
+  async discardUploaded(objectPath: string | null): Promise<void> {
+    if (!objectPath) {
+      return;
+    }
+    try {
+      await this.firebase.remove(objectPath);
+    } catch {
+      // The original failure stays visible. The object can be removed later.
+    }
+  }
+
   open(document: Document): StreamableFile {
     const ascii = document.nomOriginal.replace(/[^\x20-\x7E]/g, '_');
     const encoded = encodeURIComponent(document.nomOriginal);
-    return new StreamableFile(this.storage.read(document.nomStockage), {
+    const stream = isRemoteDocument(document.nomStockage)
+      ? this.firebase.read(document.nomStockage)
+      : this.storage.read(document.nomStockage);
+    return new StreamableFile(stream, {
       type: document.mimeType,
       disposition: `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
     });
@@ -182,7 +225,36 @@ export class DocumentsService {
     typeDocument: DocumentType,
     description: string | null,
     userId: string,
-  ): Promise<string> {
+    assetId: string | null,
+  ): Promise<{ id: string; createdObjectPath: string | null }> {
+    if (assetId) {
+      const objectPath = `biens/${assetId}/documents/${uuidV7()}.${EXTENSION[kind]}`;
+      const uploaded = await this.firebase.save(
+        objectPath,
+        file.buffer,
+        mimeOf(kind),
+      );
+      try {
+        const inserted = await manager.insert(Document, {
+          nomOriginal: file.originalName.slice(0, 255),
+          nomStockage: uploaded.path,
+          chemin: uploaded.url,
+          mimeType: mimeOf(kind),
+          tailleOctets: file.buffer.length,
+          hashSha256: hash,
+          typeDocument,
+          description,
+          uploadedBy: userId,
+        });
+        return {
+          id: (inserted.identifiers[0] as { id: string }).id,
+          createdObjectPath: uploaded.path,
+        };
+      } catch (error) {
+        await this.discardUploaded(uploaded.path);
+        throw error;
+      }
+    }
     const nomStockage = `${uuidV7()}.${EXTENSION[kind]}`;
     await this.storage.write(nomStockage, file.buffer);
     try {
@@ -197,12 +269,19 @@ export class DocumentsService {
         description,
         uploadedBy: userId,
       });
-      return (inserted.identifiers[0] as { id: string }).id;
+      return {
+        id: (inserted.identifiers[0] as { id: string }).id,
+        createdObjectPath: null,
+      };
     } catch (error) {
       await this.storage.remove(nomStockage);
       throw error;
     }
   }
+}
+
+function isRemoteDocument(storageName: string): boolean {
+  return storageName.startsWith('biens/');
 }
 
 /** Multer reads the multipart filename as Latin-1; recover the UTF-8 name. */

@@ -6,7 +6,9 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { configureApp } from '../../src/app.setup';
+import { FirebaseStorageService } from '../../src/common/firebase/firebase-storage.service';
 import { MailMessage, MailService } from '../../src/common/mail/mail.service';
+import { MemoryFirebaseStorage } from './memory-firebase-storage';
 import { runSeed } from '../../src/database/seeds/seed';
 import type { AuthTokensResponse } from '../../src/modules/auth/auth.service';
 
@@ -69,6 +71,8 @@ export async function createTestApp(): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailService)
     .useValue(mail)
+    .overrideProvider(FirebaseStorageService)
+    .useValue(new MemoryFirebaseStorage())
     .compile();
   const nestApp = moduleRef.createNestApplication<NestExpressApplication>({
     bufferLogs: true,

@@ -501,7 +501,7 @@ export class TransfersService {
           transfer.statut,
         );
       }
-      return this.documents.attach(manager, {
+      const attached = await this.documents.attach(manager, {
         link: DOCUMENT_LINKS.transfert,
         ownerId: id,
         ownerLabel: 'ce transfert',
@@ -511,6 +511,7 @@ export class TransfersService {
         userId: actor.userId,
         maxBytes: maxMo * 1024 * 1024,
       });
+      return attached.document;
     });
     this.logger.log({
       msg: 'Document joint à un transfert',

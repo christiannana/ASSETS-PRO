@@ -32,7 +32,7 @@ InputDecoration _loginField(InputDecoration decoration) {
     ),
     enabledBorder: const OutlineInputBorder(
       borderRadius: _fieldRadius,
-      borderSide: BorderSide(color: AppColors.line),
+      borderSide: BorderSide(color: AppColors.primary200),
     ),
     focusedBorder: const OutlineInputBorder(
       borderRadius: _fieldRadius,

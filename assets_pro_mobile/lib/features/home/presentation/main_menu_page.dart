@@ -11,6 +11,7 @@ import '../../../core/widgets/request_error_dialog.dart';
 import '../../assets/presentation/asset_create_page.dart';
 import '../../inventory/domain/formats.dart';
 import '../../inventory/presentation/inventory_constat_page.dart';
+import 'notifications_page.dart';
 
 class MainMenuPage extends StatefulWidget {
   const MainMenuPage({super.key});
@@ -94,37 +95,65 @@ class _MainMenuPageState extends State<MainMenuPage> {
   }
 
   Future<void> _chooseAction() async {
+    const buttonBackground = Color(0xFFF2F4F7);
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: AppColors.surfaceCard,
+      backgroundColor: Colors.white,
       builder: (context) {
+        Widget action({
+          required IconData icon,
+          required String title,
+          required String subtitle,
+          required String value,
+        }) {
+          return Material(
+            color: buttonBackground,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppColors.primary200),
+            ),
+            child: ListTile(
+              leading: Icon(icon, color: AppColors.primary500),
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                  fontSize: 16,
+                ),
+              ),
+              subtitle: Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.inkMuted, height: 1.3),
+              ),
+              onTap: () => Navigator.of(context).pop(value),
+            ),
+          );
+        }
+
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(
-                  Icons.add_box_outlined,
-                  color: AppColors.primary500,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                action(
+                  icon: Icons.library_add,
+                  title: 'Créer un bien',
+                  subtitle: 'L’enregistrer dans le patrimoine',
+                  value: 'create',
                 ),
-                title: const Text('Créer un bien'),
-                subtitle: const Text('L’enregistrer dans le patrimoine'),
-                onTap: () => Navigator.of(context).pop('create'),
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.qr_code_2,
-                  color: AppColors.primary500,
+                const SizedBox(height: 20),
+                action(
+                  icon: Icons.qr_code_scanner,
+                  title: 'Scanner un code-barres',
+                  subtitle: 'Inventorier un bien, ou le créer s’il est inconnu',
+                  value: 'scan',
                 ),
-                title: const Text('Scanner un code-barres'),
-                subtitle: const Text(
-                  'Inventorier un bien, ou le créer s’il est inconnu',
-                ),
-                onTap: () => Navigator.of(context).pop('scan'),
-              ),
-              const SizedBox(height: 8),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -157,43 +186,10 @@ class _MainMenuPageState extends State<MainMenuPage> {
   }
 
   void _openAlerts(BuildContext pageContext, List<HomeEntry> alerts) {
-    showModalBottomSheet<void>(
-      context: pageContext,
-      showDragHandle: true,
-      backgroundColor: AppColors.surfaceCard,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: alerts.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 8, 24, 28),
-                  child: Text(
-                    'Aucune alerte. Les biens défectueux ou hors service apparaissent ici.',
-                    style: TextStyle(color: AppColors.ink, height: 1.4),
-                  ),
-                )
-              : ListView(
-                  shrinkWrap: true,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                      child: Text(
-                        'Biens à revoir',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    for (final entry in alerts)
-                      ListTile(
-                        title: Text(entry.title),
-                        subtitle: Text(entry.subtitle),
-                        onTap: () => Navigator.of(sheetContext).pop(),
-                      ),
-                  ],
-                ),
-        );
-      },
+    Navigator.of(pageContext).push(
+      MaterialPageRoute<void>(
+        builder: (context) => NotificationsPage(alerts: alerts),
+      ),
     );
   }
 
@@ -316,8 +312,8 @@ class _HomeBarTitle extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.primary900,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
                 letterSpacing: 0.4,
               ),
             ),
