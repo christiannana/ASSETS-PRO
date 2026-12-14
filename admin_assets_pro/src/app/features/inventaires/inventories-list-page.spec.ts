@@ -36,6 +36,7 @@ function entry(patch: Partial<InventoryEntry> = {}): InventoryEntry {
     emplacementConstateId: 'e1',
     commentaire: 'Vu sur le bureau',
     photoDocumentId: 'd1',
+    urlPhoto: null,
     constateLe: '2026-06-02T09:30:00.000Z',
     utilisateurId: 'u2',
     utilisateurNom: 'Mballa',
@@ -97,14 +98,12 @@ describe('InventoriesListPage', () => {
     expect(text).toContain('Bon');
     expect(text).toContain('Aline Mballa');
     expect(text).toContain('Vu sur le bureau');
-    expect(text).toContain('Photo');
     expect(root.querySelector('a[href="/biens/b1"]')).not.toBeNull();
   });
 
-  it('masque le téléchargement de la photo sans documents:read', async () => {
-    const root = await render(['inventaires:read', 'biens:read'], [entry()]);
-    const buttons = Array.from(root.querySelectorAll('button')).map((button) => button.textContent?.trim());
-    expect(buttons).not.toContain('Photo');
+  it('masque le lien du bien sans biens:read', async () => {
+    const root = await render(['inventaires:read'], [entry()]);
+    expect(root.querySelector('a[href="/biens/b1"]')).toBeNull();
   });
 
   it('affiche un état vide quand aucun constat ne correspond', async () => {

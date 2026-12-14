@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { unlink } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
   Injectable,
@@ -38,11 +38,7 @@ export class FirebasePhotoService {
     return firebase.bucket.length > 0 && firebase.serviceAccountPath.length > 0;
   }
 
-  async upload(
-    bienId: string,
-    buffer: Buffer,
-    publicOrigin?: string,
-  ): Promise<StoredPhoto> {
+  async upload(bienId: string, buffer: Buffer): Promise<StoredPhoto> {
     const kind = await this.prepare(buffer);
     const remote = this.saveRemote(bienId, buffer, kind);
     let timedOut = false;
@@ -51,7 +47,7 @@ export class FirebasePhotoService {
       timer = setTimeout(() => {
         timedOut = true;
         reject(new Error('délai Firebase dépassé'));
-      }, 8_000);
+      }, 45_000);
     });
     // A Firebase failure that arrives after the timeout must not stop the process.
     remote.catch((error: unknown) => {
@@ -68,10 +64,10 @@ export class FirebasePhotoService {
       }
       const detail =
         error instanceof Error ? error.message.split('\n')[0] : 'erreur inconnue';
-      this.logger.warn(
-        `Envoi Firebase impossible (${detail}). La photo est conservée sur ce serveur.`,
+      this.logger.warn(`Envoi Firebase impossible (${detail}).`);
+      throw new ServiceUnavailableException(
+        'L’envoi de la photo vers Firebase Storage a échoué. Réessayez dans un instant.',
       );
-      return this.saveLocal(buffer, kind, publicOrigin);
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -129,26 +125,6 @@ export class FirebasePhotoService {
     return {
       path: objectPath,
       url: firebaseDownloadUrl(bucket.name, objectPath, token),
-    };
-  }
-
-  private async saveLocal(
-    buffer: Buffer,
-    kind: 'jpg' | 'png',
-    publicOrigin?: string,
-  ): Promise<StoredPhoto> {
-    const extension = kind === 'jpg' ? 'jpg' : 'png';
-    const name = `${randomUUID()}.${extension}`;
-    const directory = photoDirectory();
-    await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, name), buffer);
-    const origin = (publicOrigin ?? '').replace(/\/$/, '');
-    return {
-      path: `local:${name}`,
-      url:
-        origin.length > 0
-          ? `${origin}/api/v1/photos/${name}`
-          : `/api/v1/photos/${name}`,
     };
   }
 

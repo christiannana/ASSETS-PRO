@@ -17,7 +17,6 @@ import { SiteContext } from '../../core/auth/site-context';
 import { saveBlob } from '../../core/ui/download';
 import { Icon } from '../../core/ui/icon';
 import {
-  ASSET_CONDITION,
   ASSET_STATUS,
   ASSET_STATUS_ORDER,
   TRANSFER_STATUS,
@@ -224,14 +223,15 @@ export class DashboardPage {
     const entries = this.inventories.value()?.data ?? [];
     const counts = new Map<string, number>();
     for (const entry of entries) {
-      counts.set(entry.etatConstate, (counts.get(entry.etatConstate) ?? 0) + 1);
+      const key = dashboardCondition(entry.etatConstate);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return Object.entries(ASSET_CONDITION).map(([key, item]) => ({
-      key,
+    return DASHBOARD_CONDITIONS.map((item) => ({
+      key: item.key,
       label: item.label,
       tone: item.tone,
-      nombre: counts.get(key) ?? 0,
-      part: entries.length > 0 ? ((counts.get(key) ?? 0) / entries.length) * 100 : 0,
+      nombre: counts.get(item.key) ?? 0,
+      part: entries.length > 0 ? ((counts.get(item.key) ?? 0) / entries.length) * 100 : 0,
     }));
   });
 
@@ -282,7 +282,8 @@ export class DashboardPage {
   }
 
   protected conditionOf(value: string) {
-    return statusLabel(ASSET_CONDITION, value);
+    const key = dashboardCondition(value);
+    return DASHBOARD_CONDITIONS.find((item) => item.key === key) ?? DASHBOARD_CONDITIONS[0];
   }
 
   protected transferStatus(value: string) {
@@ -350,7 +351,8 @@ export class DashboardPage {
         const { buildInventoryReportPdf } = await import('./inventory-report-pdf');
         const counts = new Map<string, number>();
         for (const row of rows) {
-          counts.set(row.etatConstate, (counts.get(row.etatConstate) ?? 0) + 1);
+          const key = dashboardCondition(row.etatConstate);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
         }
         const pdf = await buildInventoryReportPdf({
           scope: this.scopeLabel() ? `Site : ${this.scopeLabel()}` : 'Ensemble du périmètre',
@@ -358,9 +360,9 @@ export class DashboardPage {
           total: first.meta.total,
           header,
           lines,
-          conditions: Object.entries(ASSET_CONDITION).map(([key, item]) => ({
+          conditions: DASHBOARD_CONDITIONS.map((item) => ({
             label: item.label,
-            nombre: counts.get(key) ?? 0,
+            nombre: counts.get(item.key) ?? 0,
           })),
         });
         saveBlob(pdf, `rapport-inventaires-${stamp}.pdf`);
@@ -390,4 +392,19 @@ function csvCell(value: string): string {
   // Neutralise l'interprétation d'une formule par le tableur.
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** Les seuls états suivis sur le tableau de bord. */
+const DASHBOARD_CONDITIONS = [
+  { key: 'BON', label: 'Bon état', tone: 'success' },
+  { key: 'DEFECTUEUX', label: 'Défectueux', tone: 'warning' },
+  { key: 'HORS_SERVICE', label: 'Hors service', tone: 'danger' },
+] as const;
+
+/** Neuf et usagé, encore présents dans d'anciens relevés, comptent comme un bon état. */
+function dashboardCondition(value: string): (typeof DASHBOARD_CONDITIONS)[number]['key'] {
+  if (value === 'DEFECTUEUX' || value === 'HORS_SERVICE') {
+    return value;
+  }
+  return 'BON';
 }

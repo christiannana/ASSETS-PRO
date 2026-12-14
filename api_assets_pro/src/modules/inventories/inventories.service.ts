@@ -78,7 +78,6 @@ export class InventoriesService {
     dto: CreateInventoryDto,
     photo: UploadedPhoto | undefined,
     actor: AuthenticatedUser,
-    publicOrigin?: string,
   ): Promise<InventoryView> {
     this.assertTarget(dto);
     if (photo) {
@@ -88,7 +87,7 @@ export class InventoriesService {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const asset = await this.resolveOne(manager, dto, actor);
-        return this.record(manager, asset, dto, photo, actor, uploaded, publicOrigin);
+        return this.record(manager, asset, dto, photo, actor, uploaded);
       });
     } catch (error) {
       await this.discardUploaded(uploaded.path);
@@ -108,7 +107,6 @@ export class InventoriesService {
     dto: UpdateInventoryDto,
     photo: UploadedPhoto | undefined,
     actor: AuthenticatedUser,
-    publicOrigin?: string,
   ): Promise<InventoryView> {
     if (photo) {
       this.assertPhoto(photo.buffer);
@@ -127,11 +125,7 @@ export class InventoriesService {
       }
       let photoUrl = current.urlPhoto;
       if (photo) {
-        const stored = await this.photos.upload(
-          current.bienId,
-          photo.buffer,
-          publicOrigin,
-        );
+        const stored = await this.photos.upload(current.bienId, photo.buffer);
         uploaded.path = stored.path;
         photoUrl = stored.url;
       }
@@ -332,6 +326,39 @@ export class InventoriesService {
     return this.findAll({ bienId, page: 1, limit: 100 }, actor);
   }
 
+  /** One constat per asset. The asset row is already locked by the caller. */
+  private async assertFirstInventory(
+    manager: EntityManager,
+    bienId: string,
+  ): Promise<void> {
+    const [existing] = await manager.query<
+      { constateLe: Date; prenom: string | null; nom: string | null }[]
+    >(
+      `SELECT i.constate_le AS "constateLe", u.prenom, u.nom
+       FROM inventaires i
+       LEFT JOIN users u ON u.id = i.utilisateur_id
+       WHERE i.bien_id = $1
+       ORDER BY i.constate_le DESC
+       LIMIT 1`,
+      [bienId],
+    );
+    if (!existing) {
+      return;
+    }
+    const auteur = [existing.prenom, existing.nom]
+      .filter((part) => part && part.trim().length > 0)
+      .join(' ')
+      .trim();
+    throw conflict(
+      'BIEN_DEJA_INVENTORIE',
+      'Ce bien a déjà été inventorié.',
+      {
+        constateLe: existing.constateLe,
+        ...(auteur ? { auteur } : {}),
+      },
+    );
+  }
+
   private assertTarget(dto: CreateInventoryDto): void {
     if (!dto.bienId && !dto.codeBarre) {
       throw unprocessable(
@@ -433,14 +460,14 @@ export class InventoriesService {
     photo: UploadedPhoto | undefined,
     actor: AuthenticatedUser,
     uploaded: { path: string | null },
-    publicOrigin?: string,
   ): Promise<InventoryView> {
     if (isTerminalStatus(asset.statut)) {
       throw unprocessable('Ce bien est sorti du parc.', { code: 'BIEN_SORTI' });
     }
+    await this.assertFirstInventory(manager, asset.id);
     await this.assertPlace(manager, dto.emplacementConstateId, actor);
     const photoUrl = photo
-      ? await this.storePhoto(asset.id, photo, uploaded, publicOrigin)
+      ? await this.storePhoto(asset.id, photo, uploaded)
       : null;
     const inserted = await manager.insert(Inventory, {
       bienId: asset.id,
@@ -620,9 +647,8 @@ export class InventoriesService {
     bienId: string,
     photo: UploadedPhoto,
     uploaded: { path: string | null },
-    publicOrigin?: string,
   ): Promise<string> {
-    const stored = await this.photos.upload(bienId, photo.buffer, publicOrigin);
+    const stored = await this.photos.upload(bienId, photo.buffer);
     uploaded.path = stored.path;
     return stored.url;
   }

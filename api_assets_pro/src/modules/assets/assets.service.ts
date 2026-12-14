@@ -411,9 +411,8 @@ export class AssetsService {
     id: string,
     buffer: Buffer,
     actor: AuthenticatedUser,
-    publicOrigin?: string,
   ) {
-    const stored = await this.photos.upload(id, buffer, publicOrigin);
+    const stored = await this.photos.upload(id, buffer);
     try {
       await this.dataSource.transaction(async (manager) => {
         const current = await this.visibleEntity(manager, id, actor);

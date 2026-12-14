@@ -1,47 +1,99 @@
-.table-wrap {
-  overflow: auto;
-  border: 1px solid #e4eaf1;
-  border-radius: 8px 8px 0 0;
-  background: #fff;
+:host {
+  display: block;
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 
 th,
 td {
-  padding: 5px 8px;
+  padding: 5px 10px;
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+  overflow: hidden;
 }
 
 th {
-  position: sticky;
-  top: 0;
   background: #f9b322;
   color: #15273c;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+th.photo,
+td.photo {
+  width: 8%;
+  text-align: center;
+}
+
+th.when,
+td.when {
+  width: 11%;
+}
+
+th.asset,
+td.asset {
+  width: 22%;
+}
+
+th.state,
+td.state {
+  width: 12%;
+}
+
+th.place,
+td.place {
+  width: 20%;
+}
+
+th.who,
+td.who {
+  width: 13%;
+}
+
+th.note,
+td.note {
+  width: 14%;
+}
+
+tbody tr {
+  cursor: pointer;
+}
+
+tbody tr:nth-child(even) td {
+  background: #f4f7fb;
+}
+
+tbody tr:hover td {
+  background: #e7eef6;
 }
 
 tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.nowrap {
+.nowrap,
+.who,
+.code,
+.ref {
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .code {
   display: block;
   color: #0f6cbd;
-  font-weight: 600;
+  font-weight: 750;
   text-decoration: none;
 }
 
@@ -49,12 +101,47 @@ a.code:hover {
   text-decoration: underline;
 }
 
-.ref,
-.muted {
-  color: #5c6b7a;
-  font-size: 12px;
-}
-
 .ref {
   display: block;
+  color: #1b2430;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.place span,
+.note span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+}
+
+td.state {
+  white-space: nowrap;
+}
+
+td.state app-status-tag {
+  display: inline-block;
+  max-width: 100%;
+}
+
+td.state ::ng-deep span {
+  display: inline;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
+}
+
+td.photo img,
+.no-photo {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #eef2f6;
+  vertical-align: middle;
+}
+
+.no-photo {
+  display: inline-block;
 }

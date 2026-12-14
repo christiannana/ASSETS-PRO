@@ -1,11 +1,17 @@
 :host {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
+  display: block;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 20px;
+  padding-bottom: 24px;
+}
+
+.head,
+.panel,
+.banner,
+.empty,
+.skeleton-block {
+  flex: none;
 }
 
 .head {
@@ -142,7 +148,7 @@
 }
 
 .table-card {
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #d5dee8;
   border-radius: 8px;
   background: #fff;
@@ -154,6 +160,7 @@
 
 .pager {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;

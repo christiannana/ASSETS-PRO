@@ -5,6 +5,23 @@
   min-height: 0;
 }
 
+:host.flows {
+  flex: none;
+  height: auto;
+  min-height: auto;
+  overflow: visible;
+}
+
+:host.flows .container,
+:host.flows .page,
+:host.flows .cards-board,
+:host.flows .cards {
+  flex: none;
+  height: auto;
+  min-height: auto;
+  overflow: visible;
+}
+
 .container {
   display: flex;
   flex: 1;
@@ -235,7 +252,16 @@ th.actions {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-height: 1.35;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+th .value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
 }
 
 .value:has(app-status-tag) {

@@ -45,29 +45,17 @@ export const NAVIGATION: NavGroup[] = [
         delivered: true,
       },
       {
-        label: 'Import / export',
-        icon: 'upload_file',
-        route: '/imports',
-        permissions: ['import-export:importer', 'import-export:exporter'],
-        delivered: true,
-      },
-    ],
-  },
-  {
-    label: 'Mouvements',
-    items: [
-      {
-        label: 'Transferts',
-        icon: 'swap_horiz',
-        route: '/transferts',
-        permissions: ['transferts:read'],
-        delivered: true,
-      },
-      {
         label: 'Inventaires',
         icon: 'fact_check',
         route: '/inventaires',
         permissions: ['inventaires:read'],
+        delivered: true,
+      },
+      {
+        label: 'Import / export',
+        icon: 'upload_file',
+        route: '/imports',
+        permissions: ['import-export:importer', 'import-export:exporter'],
         delivered: true,
       },
     ],

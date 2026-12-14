@@ -9,12 +9,10 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
 import {
   CurrentUser,
   RequirePermissions,
@@ -53,15 +51,8 @@ export class InventoriesController {
     @Body() dto: CreateInventoryDto,
     @UploadedFile() photo: { originalname: string; buffer: Buffer } | undefined,
     @CurrentUser() actor: AuthenticatedUser,
-    @Req() request: Request,
   ) {
-    const host = request.get('host') ?? 'localhost';
-    return this.inventories.create(
-      dto,
-      photo,
-      actor,
-      `${request.protocol}://${host}`,
-    );
+    return this.inventories.create(dto, photo, actor);
   }
 
   @Post('lot')
@@ -84,16 +75,8 @@ export class InventoriesController {
     @Body() dto: UpdateInventoryDto,
     @UploadedFile() photo: { originalname: string; buffer: Buffer } | undefined,
     @CurrentUser() actor: AuthenticatedUser,
-    @Req() request: Request,
   ) {
-    const host = request.get('host') ?? 'localhost';
-    return this.inventories.update(
-      id,
-      dto,
-      photo,
-      actor,
-      `${request.protocol}://${host}`,
-    );
+    return this.inventories.update(id, dto, photo, actor);
   }
 }
 

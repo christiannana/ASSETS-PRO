@@ -163,7 +163,7 @@ export const USERS_CONFIG: ReferentialConfig<User> = {
   selector: 'app-users-page',
   imports: [ReferentialListPage],
   template: `<app-referential-list [config]="config" />`,
-  styleUrl: '../../referentials/shared/page-host.css',
+  styleUrl: './users-page.css',
 })
 export class UsersPage {
   protected readonly config = USERS_CONFIG;

@@ -14,6 +14,7 @@ export interface InventoryEntry {
   emplacementConstateId: string;
   commentaire: string | null;
   photoDocumentId: string | null;
+  urlPhoto: string | null;
   constateLe: string;
   utilisateurId: string;
   utilisateurNom: string | null;

@@ -8,12 +8,16 @@ class ApiException implements Exception {
     required this.message,
     this.kind = ApiFailureKind.rejected,
     this.statusCode,
+    this.code,
   });
 
   final String title;
   final String message;
   final ApiFailureKind kind;
   final int? statusCode;
+
+  /// Stable server code, such as `BIEN_DEJA_INVENTORIE`.
+  final String? code;
 
   static const unexpected = ApiException(
     title: 'Une erreur est survenue',
@@ -33,6 +37,7 @@ class ApiException implements Exception {
 
 ApiException failureFromStatus(int status, Object? body, {String? path}) {
   final server = _serverMessage(body);
+  final code = _serverCode(body);
   final login = path != null && path.contains('/auth/login');
   if (status == 401) {
     return ApiException(
@@ -44,6 +49,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
               : 'Reconnectez-vous pour continuer.'),
       kind: ApiFailureKind.unauthorized,
       statusCode: status,
+      code: code,
     );
   }
   if (status == 403) {
@@ -54,6 +60,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
           'Vous n’avez pas l’autorisation d’effectuer cette opération.',
       kind: ApiFailureKind.unauthorized,
       statusCode: status,
+      code: code,
     );
   }
   if (status == 404) {
@@ -62,6 +69,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
       message: server ?? 'La ressource demandée est introuvable.',
       kind: ApiFailureKind.rejected,
       statusCode: status,
+      code: code,
     );
   }
   if (status == 408 || status == 504) {
@@ -72,6 +80,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
           'L’API n’a pas répondu dans le délai imparti. Vérifiez le réseau, puis réessayez.',
       kind: ApiFailureKind.timeout,
       statusCode: status,
+      code: code,
     );
   }
   if (status == 413) {
@@ -80,6 +89,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
       message: server ?? 'La photo dépasse la taille acceptée par le serveur.',
       kind: ApiFailureKind.rejected,
       statusCode: status,
+      code: code,
     );
   }
   if (status >= 500) {
@@ -88,6 +98,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
       message: server ?? 'Le serveur n’a pas pu traiter l’opération.',
       kind: ApiFailureKind.unavailable,
       statusCode: status,
+      code: code,
     );
   }
   return ApiException(
@@ -95,6 +106,7 @@ ApiException failureFromStatus(int status, Object? body, {String? path}) {
     message: server ?? 'Le serveur a refusé l’opération.',
     kind: ApiFailureKind.rejected,
     statusCode: status,
+    code: code,
   );
 }
 
@@ -141,6 +153,15 @@ ApiException failureFromDio(DioException error) {
         kind: ApiFailureKind.network,
       );
   }
+}
+
+String? _serverCode(Object? body) {
+  if (body is! Map) return null;
+  final details = body['details'];
+  if (details is! Map) return null;
+  final code = details['code'];
+  if (code is! String || code.trim().isEmpty) return null;
+  return code.trim();
 }
 
 String? _serverMessage(Object? body) {

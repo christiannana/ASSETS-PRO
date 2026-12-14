@@ -8,6 +8,7 @@ import '../../../core/photos/asset_photo_pipeline.dart';
 import '../../../core/settings/locked_place.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/confirm_operation_dialog.dart';
+import 'already_inventoried_dialog.dart';
 import '../../../core/widgets/form/form_decoration.dart';
 import '../../../core/widgets/form/form_section.dart';
 import '../../../core/widgets/form/picker_field.dart';
@@ -322,6 +323,16 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
+      if (!_editing && isAlreadyInventoried(error)) {
+        setState(() => _saving = false);
+        await notifyAlreadyInventoried(
+          context,
+          designation: widget.asset.designation,
+          code: widget.asset.codeBien,
+        );
+        if (mounted) Navigator.of(context).pop(false);
+        return;
+      }
       final failure = error is ApiException ? error : ApiException.unexpected;
       setState(() {
         _saving = false;

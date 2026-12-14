@@ -23,16 +23,14 @@ import { Tone } from './labels';
       pointer-events: none;
     }
     span {
-      display: -webkit-box;
+      display: block;
       overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      text-overflow: ellipsis;
       line-height: 1.3;
-      white-space: normal;
-      overflow-wrap: anywhere;
+      white-space: nowrap;
     }
     :host ::ng-deep .mat-mdc-chip-action-label {
-      white-space: normal;
+      white-space: nowrap;
     }
     .tone-primary {
       --mat-chip-elevated-container-color: #e8f3fc;

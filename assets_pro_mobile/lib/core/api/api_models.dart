@@ -84,6 +84,14 @@ class ScannedAsset {
   }
 }
 
+/// Latest constat already stored for an asset, if any.
+class PriorInventory {
+  const PriorInventory({required this.at, this.author});
+
+  final DateTime? at;
+  final String? author;
+}
+
 Map<String, dynamic>? _asMap(Object? value) {
   if (value is Map<String, dynamic>) return value;
   if (value is Map) return Map<String, dynamic>.from(value);

@@ -66,7 +66,7 @@ export function statusLabel(table: Record<string, StatusLabel>, value: string): 
 
 export const ASSET_CONDITION: Record<string, StatusLabel> = {
   NEUF: { label: 'Neuf', tone: 'primary' },
-  BON: { label: 'Bon', tone: 'success' },
+  BON: { label: 'Bon état', tone: 'success' },
   USAGE: { label: 'Usagé', tone: 'neutral' },
   DEFECTUEUX: { label: 'Défectueux', tone: 'warning' },
   HORS_SERVICE: { label: 'Hors service', tone: 'danger' },

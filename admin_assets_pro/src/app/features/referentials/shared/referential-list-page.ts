@@ -54,6 +54,9 @@ const WIDE_COLUMNS = new Set(['nom', 'libelle', 'raisonSociale', 'email', 'adres
   imports: [Icon, StatusTag, FilterSelect],
   templateUrl: './referential-list-page.html',
   styleUrl: './referential-list-page.css',
+  host: {
+    '[class.flows]': 'config().toCard != null',
+  },
 })
 export class ReferentialListPage<T extends object> {
   readonly config = input.required<ReferentialConfig<T>>();
@@ -276,6 +279,10 @@ export class ReferentialListPage<T extends object> {
 
   protected isWide(key: string): boolean {
     return WIDE_COLUMNS.has(key);
+  }
+
+  protected sizedColumns(): boolean {
+    return this.config().columns.some((column) => column.width != null);
   }
 
   protected cellTitle(cell: Cell): string | null {

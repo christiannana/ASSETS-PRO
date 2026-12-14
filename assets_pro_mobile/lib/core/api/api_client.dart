@@ -233,6 +233,24 @@ class ApiClient {
     }
   }
 
+  /// The latest constat for this asset, or null when it has never been inventoried.
+  Future<PriorInventory?> priorInventory(String bienId) async {
+    final rows = await _page('/inventaires', {
+      'bienId': bienId,
+      'limit': '1',
+    });
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    final author = [
+      row['utilisateurPrenom']?.toString().trim() ?? '',
+      row['utilisateurNom']?.toString().trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(' ');
+    return PriorInventory(
+      at: DateTime.tryParse(row['constateLe']?.toString() ?? ''),
+      author: author.isEmpty ? null : author,
+    );
+  }
+
   Future<String> createAsset({
     required String codeBien,
     required String designation,

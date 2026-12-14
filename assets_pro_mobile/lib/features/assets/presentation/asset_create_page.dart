@@ -13,6 +13,7 @@ import '../../../core/widgets/form/picker_field.dart';
 import '../../../core/widgets/photo_capture_field.dart';
 import '../../../core/widgets/request_error_dialog.dart';
 import '../../inventory/domain/formats.dart';
+import '../../inventory/presentation/already_inventoried_dialog.dart';
 import '../domain/asset_options.dart';
 
 class AssetCreatePage extends StatefulWidget {
@@ -397,6 +398,16 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
+      if (_fromScan && isAlreadyInventoried(error)) {
+        setState(() => _saving = false);
+        await notifyAlreadyInventoried(
+          context,
+          designation: _designation.text.trim(),
+          code: _normalizedCode,
+        );
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       final failure = error is ApiException ? error : ApiException.unexpected;
       setState(() {
         _saving = false;

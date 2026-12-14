@@ -3,7 +3,7 @@ import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { localPhotoFile } from './firebase-photo.service';
 
-/** Serves a photo kept on this machine when Firebase could not store it. */
+/** Serves a photo stored on this machine before uploads went only to Firebase. */
 @Controller('photos')
 export class LocalPhotoController {
   @Get(':name')

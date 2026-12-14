@@ -11,12 +11,10 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
 import {
   CurrentUser,
   RequirePermissions,
@@ -117,18 +115,11 @@ export class AssetsController {
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() photo: { buffer: Buffer } | undefined,
     @CurrentUser() actor: AuthenticatedUser,
-    @Req() request: Request,
   ) {
     if (!photo?.buffer?.length) {
       throw new BadRequestException('La photo est obligatoire.');
     }
-    const host = request.get('host') ?? 'localhost';
-    return this.assets.replacePhoto(
-      id,
-      photo.buffer,
-      actor,
-      `${request.protocol}://${host}`,
-    );
+    return this.assets.replacePhoto(id, photo.buffer, actor);
   }
 
   @Get(':id/documents')

@@ -14,6 +14,8 @@ export interface Column<T> {
   /** Champ de tri accepté par l'API (`?sort=champ:asc`). Absent : colonne non triable. */
   sort?: string;
   align?: 'end';
+  /** Largeur de colonne, par exemple `12%`. La somme des colonnes et d’Actions reste 100 %. */
+  width?: string;
   cell: (row: T, labelOf: (resource: LookupResource, id: string | null | undefined) => string) => Cell;
 }
 

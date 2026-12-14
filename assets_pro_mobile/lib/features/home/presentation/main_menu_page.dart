@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/api/api_exception.dart';
@@ -10,6 +13,7 @@ import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/request_error_dialog.dart';
 import '../../assets/presentation/asset_create_page.dart';
 import '../../inventory/domain/formats.dart';
+import '../../inventory/presentation/already_inventoried_dialog.dart';
 import '../../inventory/presentation/inventory_constat_page.dart';
 import '../../account/presentation/account_page.dart';
 import '../../settings/presentation/settings_page.dart';
@@ -172,18 +176,54 @@ class _MainMenuPageState extends State<MainMenuPage> {
     }
     final code = await AppScope.of(context).scanBarcode(context);
     if (code == null || code.trim().isEmpty || !mounted) return;
+    final api = AppScope.of(context).api;
+    final navigator = Navigator.of(context);
+    final check = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: const Color(0x8015273C),
+      builder: (context) => const PopScope(
+        canPop: false,
+        child: _ScanCheckDialog(),
+      ),
+    );
+    unawaited(navigator.push(check));
+    void closeCheck() {
+      if (navigator.mounted && check.isActive) navigator.removeRoute(check);
+    }
+
     try {
-      final asset = await AppScope.of(context).api.scan(code.trim());
-      if (!mounted) return;
-      final saved = await Navigator.of(context).push<bool>(
+      final asset = await api.scan(code.trim());
+      if (!mounted) {
+        closeCheck();
+        return;
+      }
+      final prior = asset == null ? null : await api.priorInventory(asset.id);
+      if (!mounted) {
+        closeCheck();
+        return;
+      }
+      closeCheck();
+      if (asset != null && prior != null) {
+        await notifyAlreadyInventoried(
+          context,
+          designation: asset.designation,
+          code: asset.codeBien,
+          at: prior.at,
+          author: prior.author,
+        );
+        return;
+      }
+      final saved = await navigator.push<bool>(
         MaterialPageRoute(
           builder: (_) => asset == null
               ? AssetCreatePage(scannedCode: code.trim())
               : InventoryConstatPage(asset: asset),
         ),
       );
-      if (saved == true) _load();
+      if (saved == true && mounted) _load();
     } catch (error) {
+      closeCheck();
       if (!mounted) return;
       await presentRequestError(context, error);
     }
@@ -346,6 +386,61 @@ class _MainMenuPageState extends State<MainMenuPage> {
   }
 }
 
+class _ScanCheckDialog extends StatelessWidget {
+  const _ScanCheckDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 64, vertical: 24),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 260),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 22, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: AppColors.secondary500,
+                  backgroundColor: AppColors.secondary100,
+                ),
+              ),
+              SizedBox(height: 16),
+              Text(
+                'Vérification',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.primary900,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Contrôle du code et du constat en cours.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.inkMuted,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MenuEntry extends StatelessWidget {
   const _MenuEntry({required this.icon, required this.label, this.color});
 
@@ -360,9 +455,14 @@ class _MenuEntry extends StatelessWidget {
       children: [
         Icon(icon, size: 20, color: tone),
         const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(color: tone, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.fade,
+            softWrap: false,
+            style: TextStyle(color: tone, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -744,7 +844,28 @@ class _EntryPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = entry.photoUrl;
-    final fallback = DecoratedBox(
+    if (photo == null || photo.isEmpty) return _fallback();
+    final cachePx = (64 * MediaQuery.devicePixelRatioOf(context)).ceil();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: CachedNetworkImage(
+        imageUrl: photo,
+        width: 64,
+        height: 64,
+        fit: BoxFit.cover,
+        memCacheWidth: cachePx,
+        memCacheHeight: cachePx,
+        fadeInDuration: const Duration(milliseconds: 160),
+        fadeOutDuration: const Duration(milliseconds: 80),
+        placeholderFadeInDuration: Duration.zero,
+        placeholder: (context, url) => _fallback(),
+        errorWidget: (context, url, error) => _fallback(),
+      ),
+    );
+  }
+
+  Widget _fallback() {
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: entry.review ? const Color(0xFFFDF2F4) : AppColors.primary50,
         borderRadius: BorderRadius.circular(8),
@@ -758,17 +879,6 @@ class _EntryPhoto extends StatelessWidget {
               : Icons.inventory_2_outlined,
           color: entry.review ? AppColors.danger : AppColors.primary500,
         ),
-      ),
-    );
-    if (photo == null || photo.isEmpty) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        photo,
-        width: 64,
-        height: 64,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => fallback,
       ),
     );
   }

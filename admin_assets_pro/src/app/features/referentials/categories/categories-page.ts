@@ -29,23 +29,43 @@ export const CATEGORIES_CONFIG: ReferentialConfig<Categorie> = {
     },
   ],
   columns: [
-    { key: 'code', label: 'Code', sort: 'code', cell: (row) => ({ text: row.code }) },
-    { key: 'libelle', label: 'Libellé', sort: 'libelle', cell: (row) => ({ text: row.libelle }) },
-    { key: 'famille', label: 'Famille', cell: (row, labelOf) => textCell(labelOf('familles', row.familleId)) },
-    { key: 'prefixeCode', label: 'Préfixe', sort: 'prefixeCode', cell: (row) => ({ text: row.prefixeCode }) },
+    { key: 'code', label: 'Code', sort: 'code', width: '8%', cell: (row) => ({ text: row.code }) },
+    {
+      key: 'libelle',
+      label: 'Libellé',
+      sort: 'libelle',
+      width: '28%',
+      cell: (row) => ({ text: row.libelle }),
+    },
+    {
+      key: 'famille',
+      label: 'Famille',
+      width: '16%',
+      cell: (row, labelOf) => textCell(labelOf('familles', row.familleId)),
+    },
+    {
+      key: 'prefixeCode',
+      label: 'Préfixe',
+      sort: 'prefixeCode',
+      width: '8%',
+      cell: (row) => ({ text: row.prefixeCode }),
+    },
     {
       key: 'amortissable',
       label: 'Amortissable',
+      width: '12%',
       cell: (row) => tagCell(YES_NO, String(row.amortissable)),
     },
     {
       key: 'mode',
       label: 'Mode',
+      width: '10%',
       cell: (row) => tagCell(DEPRECIATION_METHOD, row.modeAmortissementDefaut),
     },
     {
       key: 'duree',
       label: 'Durée',
+      width: '8%',
       align: 'end',
       cell: (row) =>
         row.dureeAmortissementDefautMois === null
@@ -55,6 +75,7 @@ export const CATEGORIES_CONFIG: ReferentialConfig<Categorie> = {
     {
       key: 'taux',
       label: 'Taux',
+      width: '6%',
       align: 'end',
       cell: (row) => (row.tauxDefaut === null ? textCell(null) : { text: `${formatRate(Number(row.tauxDefaut))} %` }),
     },

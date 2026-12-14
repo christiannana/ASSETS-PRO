@@ -2,51 +2,52 @@
   <table>
     <thead>
       <tr>
-        <th>Date</th>
+        <th class="photo">Photo</th>
+        <th class="when">Date</th>
         @if (showAsset()) {
-          <th>Bien</th>
+          <th class="asset">Bien</th>
         }
-        <th>État constaté</th>
-        <th>Emplacement</th>
-        <th>Auteur</th>
-        <th>Commentaire</th>
-        <th>Photo</th>
+        <th class="state">État</th>
+        <th class="place">Emplacement</th>
+        <th class="who">Auteur</th>
+        <th class="note">Commentaire</th>
       </tr>
     </thead>
     <tbody>
       @for (row of rows(); track row.id) {
-        <tr>
-          <td class="nowrap">{{ when(row.constateLe) }}</td>
+        <tr (click)="open(row)">
+          <td class="photo">
+            @if (row.urlPhoto && !hiddenPhotos().has(row.id)) {
+              <img
+                [src]="row.urlPhoto"
+                alt=""
+                (error)="hidePhoto(row.id)"
+              />
+            } @else {
+              <span class="no-photo" aria-hidden="true"></span>
+            }
+          </td>
+          <td class="when nowrap" [attr.title]="when(row.constateLe)">{{ when(row.constateLe) }}</td>
           @if (showAsset()) {
-            <td>
+            <td class="asset">
               @if (canOpenAsset()) {
-                <a class="code" [routerLink]="['/biens', row.bienId]">{{ row.codeBien }}</a>
+                <a class="code" [routerLink]="['/biens', row.bienId]" (click)="$event.stopPropagation()">{{ row.codeBien }}</a>
               } @else {
                 <span class="code">{{ row.codeBien }}</span>
               }
-              <span class="ref">{{ row.designation }}</span>
+              <span class="ref" [attr.title]="row.designation">{{ row.designation }}</span>
             </td>
           }
-          <td>
+          <td class="state">
             @let shape = condition(row.etatConstate);
             <app-status-tag [label]="shape.label" [tone]="shape.tone" />
           </td>
-          <td>{{ place(row.emplacementConstateId) }}</td>
-          <td>{{ author(row) }}</td>
-          <td>{{ row.commentaire || '—' }}</td>
-          <td>
-            @if (row.photoDocumentId && canDownload()) {
-              <button
-                mat-button
-                type="button"
-                [disabled]="busyId() === row.id"
-                (click)="download(row)"
-              >
-                {{ busyId() === row.id ? 'Téléchargement…' : 'Photo' }}
-              </button>
-            } @else {
-              <span class="muted">—</span>
-            }
+          <td class="place" [attr.title]="place(row.emplacementConstateId)">
+            <span>{{ place(row.emplacementConstateId) }}</span>
+          </td>
+          <td class="who" [attr.title]="author(row)">{{ author(row) }}</td>
+          <td class="note" [attr.title]="row.commentaire || ''">
+            <span>{{ row.commentaire || '—' }}</span>
           </td>
         </tr>
       }

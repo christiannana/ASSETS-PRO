@@ -139,3 +139,9 @@ th.mat-mdc-header-cell {
     transition: none !important;
   }
 }
+
+.inventory-detail-panel .mat-mdc-dialog-surface {
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+}

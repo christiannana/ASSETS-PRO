@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:assets_pro_mobile/core/api/api_client.dart';
 import 'package:assets_pro_mobile/core/api/api_exception.dart';
 import 'package:assets_pro_mobile/features/inventory/domain/formats.dart';
+import 'package:assets_pro_mobile/features/inventory/presentation/already_inventoried_dialog.dart';
 import 'package:assets_pro_mobile/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -197,6 +198,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Se connecter'), findsOneWidget);
+  });
+
+  test('un refus 409 conserve le code BIEN_DEJA_INVENTORIE', () {
+    final failure = failureFromStatus(409, {
+      'message': 'Ce bien a déjà été inventorié.',
+      'details': {'code': 'BIEN_DEJA_INVENTORIE'},
+    });
+    expect(failure.code, alreadyInventoriedCode);
+    expect(isAlreadyInventoried(failure), isTrue);
+  });
+
+  testWidgets('le scan d’un bien déjà inventorié affiche un avis bloquant', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => notifyAlreadyInventoried(
+              context,
+              designation: 'Chaise de banquet',
+              code: 'KHB-MOB-0001',
+              at: DateTime(2026, 12, 14, 10, 32),
+              author: 'Christian Nana',
+            ),
+            child: const Text('Ouvrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ouvrir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Déjà inventorié'), findsOneWidget);
+    expect(find.text('Chaise de banquet'), findsOneWidget);
+    expect(find.text('KHB-MOB-0001'), findsOneWidget);
+    expect(find.textContaining('Christian Nana'), findsOneWidget);
+    expect(find.text('Annuler'), findsNothing);
+
+    await tester.tap(find.text('Compris'));
+    await tester.pumpAndSettle();
+    expect(find.text('Déjà inventorié'), findsNothing);
   });
 
   test('le montant vide vaut zéro et un montant invalide est refusé', () {

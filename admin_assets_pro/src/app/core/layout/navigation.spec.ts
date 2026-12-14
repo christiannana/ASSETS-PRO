@@ -66,7 +66,10 @@ describe('visibleNavigation', () => {
     const groups = visibleNavigation(NAVIGATION, () => true);
     const items = groups.flatMap((group) => group.items);
     expect(items.every((item) => item.delivered)).toBe(true);
-    expect(items.map((item) => item.label)).toContain('Tableau de bord');
+    const labels = items.map((item) => item.label);
+    expect(labels).toContain('Tableau de bord');
+    expect(labels.indexOf('Inventaires')).toBe(labels.indexOf('Codes-barres') + 1);
+    expect(groups.map((group) => group.label)).not.toContain('Mouvements');
   });
 
   it("n'affiche rien sans permission", () => {

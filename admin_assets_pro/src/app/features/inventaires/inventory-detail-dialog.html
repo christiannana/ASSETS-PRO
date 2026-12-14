@@ -1,0 +1,55 @@
+<header class="head">
+  <div>
+    <p class="kicker">Constat d’inventaire</p>
+    <h2>{{ data.row.codeBien }}</h2>
+    <p class="name">{{ data.row.designation }}</p>
+  </div>
+  <button class="close" type="button" aria-label="Fermer" (click)="close()">×</button>
+</header>
+
+<div class="body">
+  <figure>
+    @if (data.row.urlPhoto && !photoBroken()) {
+      <img
+        [src]="data.row.urlPhoto"
+        [alt]="'Photo de ' + data.row.designation"
+        (error)="photoBroken.set(true)"
+      />
+    } @else {
+      <p>Aucune photo pour ce constat.</p>
+    }
+  </figure>
+  <dl>
+    <div>
+      <dt>Date</dt>
+      <dd>{{ when(data.row.constateLe) }}</dd>
+    </div>
+    <div>
+      <dt>État constaté</dt>
+      <dd><app-status-tag [label]="condition.label" [tone]="condition.tone" /></dd>
+    </div>
+    <div>
+      <dt>Zone</dt>
+      <dd>{{ zone() }}</dd>
+    </div>
+    <div>
+      <dt>Emplacement</dt>
+      <dd>{{ data.place }}</dd>
+    </div>
+    <div>
+      <dt>Relevé par</dt>
+      <dd>{{ author }}</dd>
+    </div>
+    <div class="wide">
+      <dt>Commentaire</dt>
+      <dd>{{ data.row.commentaire || 'Aucun commentaire.' }}</dd>
+    </div>
+  </dl>
+</div>
+
+<footer class="foot">
+  @if (data.canOpenAsset) {
+    <a [routerLink]="['/biens', data.row.bienId]" (click)="close()">Ouvrir la fiche du bien</a>
+  }
+  <button type="button" (click)="close()">Fermer</button>
+</footer>

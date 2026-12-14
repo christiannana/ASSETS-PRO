@@ -163,13 +163,16 @@
                     [class.end]="column.align === 'end'"
                     [class.wide]="isWide(column.key)"
                     [class.sortable]="!!column.sort"
+                    [style.width]="column.width ?? null"
                     (click)="toggleSort(column.sort)"
                   >
                     <span class="value" [attr.title]="column.label">{{ column.label }}</span>
                   </th>
                 }
                 @if (showActions()) {
-                  <th class="end actions"><span class="value">Actions</span></th>
+                  <th class="end actions" [style.width]="sizedColumns() ? '4%' : null">
+                    <span class="value">Actions</span>
+                  </th>
                 }
               </tr>
             </thead>
