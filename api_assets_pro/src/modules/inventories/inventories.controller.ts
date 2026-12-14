@@ -6,12 +6,15 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request } from 'express';
 import {
   CurrentUser,
   RequirePermissions,
@@ -21,6 +24,7 @@ import {
   CreateInventoryDto,
   InventoriesQueryDto,
   InventoryBatchDto,
+  UpdateInventoryDto,
 } from './dto/inventory.dto';
 import { InventoriesService } from './inventories.service';
 
@@ -49,8 +53,15 @@ export class InventoriesController {
     @Body() dto: CreateInventoryDto,
     @UploadedFile() photo: { originalname: string; buffer: Buffer } | undefined,
     @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
   ) {
-    return this.inventories.create(dto, photo, actor);
+    const host = request.get('host') ?? 'localhost';
+    return this.inventories.create(
+      dto,
+      photo,
+      actor,
+      `${request.protocol}://${host}`,
+    );
   }
 
   @Post('lot')
@@ -61,6 +72,28 @@ export class InventoriesController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.inventories.createBatch(dto.scans, actor);
+  }
+
+  @Patch(':id')
+  @RequirePermissions('inventaires:create')
+  @UseInterceptors(
+    FileInterceptor('photo', { limits: { fileSize: UPLOAD_LIMIT } }),
+  )
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateInventoryDto,
+    @UploadedFile() photo: { originalname: string; buffer: Buffer } | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Req() request: Request,
+  ) {
+    const host = request.get('host') ?? 'localhost';
+    return this.inventories.update(
+      id,
+      dto,
+      photo,
+      actor,
+      `${request.protocol}://${host}`,
+    );
   }
 }
 

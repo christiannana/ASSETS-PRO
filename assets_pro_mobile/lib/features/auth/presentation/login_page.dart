@@ -46,6 +46,8 @@ InputDecoration _loginField(InputDecoration decoration) {
       borderRadius: _fieldRadius,
       borderSide: BorderSide(color: AppColors.danger, width: 1.5),
     ),
+    prefixIconColor: AppColors.fieldIcon,
+    suffixIconColor: AppColors.fieldIcon,
   );
 }
 
@@ -186,9 +188,6 @@ class _LoginPageState extends State<LoginPage> {
                                     enableSuggestions: false,
                                     textCapitalization:
                                         TextCapitalization.words,
-                                    style: textTheme.bodyLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
                                     onChanged: (_) => _clearFormError(),
                                     onSubmitted: (_) =>
                                         _passwordFocus.requestFocus(),
@@ -213,9 +212,6 @@ class _LoginPageState extends State<LoginPage> {
                                     ],
                                     autocorrect: false,
                                     enableSuggestions: false,
-                                    style: textTheme.bodyLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
                                     onChanged: (_) => _clearFormError(),
                                     onSubmitted: (_) => _submit(),
                                     decoration: _loginField(
@@ -321,7 +317,7 @@ class _LoginBusyOverlay extends StatelessWidget {
             child: Material(
               key: const Key('login-busy'),
               color: Colors.white,
-              elevation: 8,
+              elevation: 2,
               shadowColor: AppColors.cardShadow,
               borderRadius: BorderRadius.circular(20),
               child: ConstrainedBox(

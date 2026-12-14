@@ -4,9 +4,7 @@ import '../../../core/api/api_models.dart';
 import '../../../core/theme/app_colors.dart';
 
 const assetConditions = [
-  NamedRef(id: 'NEUF', label: 'Neuf'),
-  NamedRef(id: 'BON', label: 'Bon'),
-  NamedRef(id: 'USAGE', label: 'Usagé'),
+  NamedRef(id: 'BON', label: 'Bon état'),
   NamedRef(id: 'DEFECTUEUX', label: 'Défectueux'),
   NamedRef(id: 'HORS_SERVICE', label: 'Hors service'),
 ];
@@ -17,25 +15,28 @@ const assetStatuses = [
 ];
 
 Color conditionColor(String id) {
-  switch (id) {
-    case 'NEUF':
-      return AppColors.primary500;
-    case 'BON':
-      return AppColors.success;
-    case 'USAGE':
-      return AppColors.warning;
+  switch (canonicalCondition(id)) {
     case 'DEFECTUEUX':
       return AppColors.danger;
+    case 'HORS_SERVICE':
+      return AppColors.warning;
     default:
-      return AppColors.inkMuted;
+      return AppColors.success;
   }
 }
 
+/// Older records may still say neuf or usagé. They count as good condition.
+String canonicalCondition(String? id) {
+  if (id == 'DEFECTUEUX' || id == 'HORS_SERVICE') return id!;
+  return 'BON';
+}
+
 String conditionLabel(String id) {
+  final canonical = canonicalCondition(id);
   for (final condition in assetConditions) {
-    if (condition.id == id) return condition.label;
+    if (condition.id == canonical) return condition.label;
   }
-  return id;
+  return canonical;
 }
 
 /// Coloured dot that goes with a condition in the popup and in the field.

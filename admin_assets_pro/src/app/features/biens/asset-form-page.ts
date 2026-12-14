@@ -22,7 +22,7 @@ import {
   optionsOf,
 } from '../../core/ui/labels';
 import { Notifier } from '../../core/ui/notifier';
-import { optionalNumber, parseNumber, requiredText } from '../referentials/shared/form-utils';
+import { optionalNumber, parseNumber, requiredText, normalizeCode, ASSET_CODE } from '../referentials/shared/form-utils';
 import { lookupOptions } from '../referentials/shared/lookup-options';
 import {
   AssetFormModel,
@@ -64,6 +64,17 @@ export class AssetFormPage {
   protected readonly depreciationLocked = signal(false);
 
   protected readonly assetForm = form(this.model, (path) => {
+    disabled(path.codeBien, () => this.editing());
+    validate(path.codeBien, ({ value }) => {
+      if (this.editing()) {
+        return null;
+      }
+      const code = normalizeCode(value());
+      if (code === '') {
+        return { kind: 'required', message: 'Le code du bien est requis.' };
+      }
+      return ASSET_CODE.pattern.test(code) ? null : { kind: 'pattern', message: ASSET_CODE.message };
+    });
     requiredText(path.designation, 'La désignation est requise.');
     validate(path.categorieId, ({ value }) =>
       !this.editing() && value() === '' ? { kind: 'required', message: 'La catégorie est requise.' } : null,

@@ -17,22 +17,28 @@ const FIELD_STYLES = `
   }
   .field > span,
   .check span {
-    color: #5c6b7a;
-    font-size: 11px;
-    font-weight: 700;
+    color: #3d4d5c;
+    font-size: 12px;
+    font-weight: 600;
   }
   input,
   select,
   textarea {
     box-sizing: border-box;
     width: 100%;
-    border: 1px solid #d5dee8;
+    border: 1px solid #cfd9e4;
     border-radius: 8px;
     background-color: #eef2f6;
     color: #000;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:hover:not(:disabled):not(:focus),
+  select:hover:not(:disabled):not(:focus),
+  textarea:hover:not(:disabled):not(:focus) {
+    border-color: #9db3c8;
   }
   input,
   select { height: 34px; padding: 0 10px; }
@@ -58,9 +64,9 @@ const FIELD_STYLES = `
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: #0f6cbd;
+    border-color: #2d5a82;
     background-color: #fff;
-    outline: 3px solid rgba(15, 108, 189, 0.16);
+    outline: 3px solid rgba(45, 90, 130, 0.18);
     outline-offset: 0;
   }
   input:disabled,
@@ -75,7 +81,7 @@ const FIELD_STYLES = `
     font-size: 11px;
     line-height: 1.3;
   }
-  .hint { color: #8b98a5; font-weight: 500; }
+  .hint { color: #6b7b8b; font-weight: 500; }
   small { color: #a52640; }
   .password { position: relative; }
   .password input { padding-right: 40px; }

@@ -1,19 +1,5 @@
-<mat-sidenav-container class="container" [hasBackdrop]="true">
-  <mat-sidenav
-    class="drawer"
-    position="end"
-    mode="over"
-    [style.width.px]="drawerWidth()"
-    [opened]="drawerOpen()"
-    (openedChange)="drawerOpen.set($event)"
-    (closed)="onDrawerClosed()"
-  >
-    @if (drawer(); as current) {
-      <ng-container *ngComponentOutlet="current.form; injector: current.injector" />
-    }
-  </mat-sidenav>
-
-  <mat-sidenav-content class="page">
+<div class="container">
+  <div class="page">
     <header class="head">
       <div>
         <h1>{{ config().title }}</h1>
@@ -90,6 +76,82 @@
           }
         }
       </div>
+    } @else if (config().toCard; as toCard) {
+      <section class="cards-board" [class.is-loading]="list.isLoading()" [attr.aria-label]="config().title">
+        <ul class="cards">
+          @for (row of rows(); track trackId(row)) {
+            @let card = toCard(row, labelOf);
+            <li class="person" [class.is-deleted]="isDeleted(row)" [attr.data-tone]="card.status.tone">
+              <div class="person-top">
+                <span class="avatar" aria-hidden="true">{{ card.initials }}</span>
+                <div class="identity">
+                  <h2>{{ card.title }}</h2>
+                  <p>{{ card.subtitle }}</p>
+                </div>
+                @if (showActions()) {
+                  <button
+                    class="icon-btn"
+                    type="button"
+                    aria-haspopup="menu"
+                    [attr.aria-expanded]="menu()?.id === trackId(row)"
+                    [attr.aria-label]="'Actions pour ' + card.title"
+                    (click)="toggleMenu(row, $event)"
+                  >
+                    <app-icon name="more_vert" />
+                  </button>
+                }
+              </div>
+              <app-status-tag [label]="card.status.label" [tone]="card.status.tone" />
+              @if (card.chips.length > 0) {
+                <ul class="chips" aria-label="Rôles">
+                  @for (chip of card.chips; track chip) {
+                    <li>{{ chip }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="no-role">Aucun rôle</p>
+              }
+              <dl class="facts">
+                @for (field of card.fields; track field.label) {
+                  <div>
+                    <dt>{{ field.label }}</dt>
+                    <dd [attr.title]="field.value">{{ field.value }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (card.stat; as stat) {
+                <p class="stat">
+                  <app-icon name="inventory_2" />
+                  <strong>{{ stat.value }}</strong>
+                  <span>{{ stat.label }}</span>
+                </p>
+              }
+            </li>
+          }
+        </ul>
+        <footer class="pager">
+          <p class="pager-range">{{ rangeLabel() }}</p>
+          <div class="pager-tools">
+            <label class="pager-size">
+              <span>Par page</span>
+              <select aria-label="Nombre d’éléments par page" [value]="pageSize()" (change)="setPageSize($event)">
+                @for (size of pageSizes; track size) {
+                  <option [value]="size">{{ size }}</option>
+                }
+              </select>
+            </label>
+            <nav class="pager-nav" aria-label="Pagination">
+              <button class="icon-btn" type="button" aria-label="Page précédente" [disabled]="pageIndex() === 0" (click)="previousPage()">
+                <app-icon name="chevron_left" />
+              </button>
+              <span class="pager-page">{{ pageIndex() + 1 }}<span> / {{ pageCount() }}</span></span>
+              <button class="icon-btn" type="button" aria-label="Page suivante" [disabled]="pageIndex() + 1 >= pageCount()" (click)="nextPage()">
+                <app-icon name="chevron_right" />
+              </button>
+            </nav>
+          </div>
+        </footer>
+      </section>
     } @else {
       <section class="table-card" [class.is-loading]="list.isLoading()" [attr.aria-label]="config().title">
         <div class="table-wrap">
@@ -97,12 +159,17 @@
             <thead>
               <tr>
                 @for (column of config().columns; track column.key) {
-                  <th [class.end]="column.align === 'end'" [class.sortable]="!!column.sort" (click)="toggleSort(column.sort)">
-                    {{ column.label }}
+                  <th
+                    [class.end]="column.align === 'end'"
+                    [class.wide]="isWide(column.key)"
+                    [class.sortable]="!!column.sort"
+                    (click)="toggleSort(column.sort)"
+                  >
+                    <span class="value" [attr.title]="column.label">{{ column.label }}</span>
                   </th>
                 }
                 @if (showActions()) {
-                  <th class="end">Actions</th>
+                  <th class="end actions"><span class="value">Actions</span></th>
                 }
               </tr>
             </thead>
@@ -110,13 +177,15 @@
               @for (row of rows(); track trackId(row)) {
                 <tr [class.deleted]="isDeleted(row)">
                   @for (column of config().columns; track column.key) {
-                    <td [class.end]="column.align === 'end'">
+                    <td [class.end]="column.align === 'end'" [class.wide]="isWide(column.key)">
                       @let cell = column.cell(row, labelOf);
-                      @if ('tag' in cell) {
-                        <app-status-tag [label]="cell.tag.label" [tone]="cell.tag.tone" />
-                      } @else {
-                        <span [class.muted]="cell.muted">{{ cell.text }}</span>
-                      }
+                      <span class="value" [attr.title]="cellTitle(cell)">
+                        @if ('tag' in cell) {
+                          <app-status-tag [label]="cell.tag.label" [tone]="cell.tag.tone" />
+                        } @else {
+                          <span [class.muted]="cell.muted">{{ cell.text }}</span>
+                        }
+                      </span>
                     </td>
                   }
                   @if (showActions()) {
@@ -162,8 +231,8 @@
         </footer>
       </section>
     }
-  </mat-sidenav-content>
-</mat-sidenav-container>
+  </div>
+</div>
 
 @if (menuRow(); as row) {
   <div class="menu" role="menu" [style.top.px]="menu()!.top" [style.left.px]="menu()!.left" (click)="$event.stopPropagation()">

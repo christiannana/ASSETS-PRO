@@ -114,8 +114,8 @@ table[mat-table] {
 }
 
 th.mat-mdc-header-cell {
-  background: #3d4d5c;
-  color: #fff;
+  background: #f9b322;
+  color: #15273c;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -208,8 +208,8 @@ mat-paginator {
 }
 
 .breakdown th {
-  background: #3d4d5c;
-  color: #fff;
+  background: #f9b322;
+  color: #15273c;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;

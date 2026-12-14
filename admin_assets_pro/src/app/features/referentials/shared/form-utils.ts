@@ -22,6 +22,12 @@ export const REFERENCE_CODE = {
   message: '30 caractères au plus : lettres, chiffres, « _ » ou « - », en commençant par une lettre ou un chiffre.',
 };
 
+export const ASSET_CODE = {
+  pattern: /^[A-Z0-9][A-Z0-9_-]{0,39}$/,
+  message:
+    '40 caractères au plus : lettres, chiffres, « _ » ou « - », en commençant par une lettre ou un chiffre.',
+};
+
 /** Code obligatoire dont le format est contrôlé après normalisation (l'API fait de même). */
 export function codeRules(
   path: SchemaPath<string>,

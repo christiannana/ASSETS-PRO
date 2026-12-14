@@ -11,6 +11,7 @@ const TODAY = '2026-06-15';
 function valid(extra: CellsByColumn = {}): CellsByColumn {
   return {
     designation: text('Ordinateur portable'),
+    code_bien: text('khb-bat-0001'),
     categorie: text('INFO'),
     site: text('SIEGE'),
     zone: text('ETAGE-1'),
@@ -28,6 +29,7 @@ describe('parseBiensRow', () => {
     expect(row).toMatchObject({
       ligne: 2,
       designation: 'Ordinateur portable',
+      codeBien: 'KHB-BAT-0001',
       dateAcquisition: '2025-03-15',
       valeurAcquisition: '850000.00',
       valeurResiduelle: '0.00',
@@ -44,6 +46,7 @@ describe('parseBiensRow', () => {
     expect(row).toBeNull();
     expect(errors.map((error) => error.colonne)).toEqual([
       'designation',
+      'code_bien',
       'categorie',
       'site',
       'zone',

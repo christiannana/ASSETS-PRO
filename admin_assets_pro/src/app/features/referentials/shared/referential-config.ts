@@ -84,6 +84,27 @@ export interface RowCommand<T> {
   success: (row: T) => string;
 }
 
+export interface CardField {
+  label: string;
+  value: string;
+}
+
+export interface CardStat {
+  value: number;
+  label: string;
+}
+
+/** Présentation d'une ligne sous forme de carte, à la place du tableau. */
+export interface CardView {
+  title: string;
+  subtitle: string;
+  initials: string;
+  status: StatusLabel;
+  chips: string[];
+  fields: CardField[];
+  stat?: CardStat;
+}
+
 export interface ReferentialConfig<T extends object> {
   /** Identifiant d'une ligne dans l'URL de l'API. Défaut : `row.id`. */
   idOf?: (row: T) => string;
@@ -114,6 +135,14 @@ export interface ReferentialConfig<T extends object> {
   /** Nom de l'élément pour les confirmations : « le site SIEGE ». */
   describe: (item: T) => string;
   columns: Column<T>[];
+  /**
+   * Présente chaque ligne en carte. Le tableau n'est alors pas affiché.
+   * `labelOf` résout le libellé d'un référentiel parent (service, site…).
+   */
+  toCard?: (
+    row: T,
+    labelOf: (resource: LookupResource, id: string | null | undefined) => string,
+  ) => CardView;
   filters: FilterDef[];
   /** Formulaire de création / modification, affiché dans le tiroir. */
   form: Type<unknown>;

@@ -5,7 +5,9 @@ import '../core/routing/app_routes.dart';
 import '../core/theme/app_theme.dart';
 
 class AssetsProApp extends StatelessWidget {
-  const AssetsProApp({super.key});
+  const AssetsProApp({this.initialRoute = AppRoutes.login, super.key});
+
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,7 @@ class AssetsProApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          initialRoute: AppRoutes.login,
+          initialRoute: initialRoute,
           onGenerateRoute: AppRoutes.onGenerate,
         ),
       ),

@@ -49,9 +49,9 @@ abstract final class AppTheme {
           height: 1.3,
         ),
         bodyLarge: TextStyle(
-          color: AppColors.ink,
+          color: Colors.black,
           fontSize: 16,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w900,
           height: 1.4,
         ),
         bodyMedium: TextStyle(color: AppColors.ink, fontSize: 14, height: 1.4),
@@ -86,8 +86,8 @@ abstract final class AppTheme {
         labelStyle: TextStyle(color: AppColors.inkMuted),
         floatingLabelStyle: TextStyle(color: AppColors.primary500),
         hintStyle: TextStyle(color: AppColors.inkMuted),
-        prefixIconColor: AppColors.inkMuted,
-        suffixIconColor: AppColors.inkMuted,
+        prefixIconColor: AppColors.fieldIcon,
+        suffixIconColor: AppColors.fieldIcon,
         border: border,
         enabledBorder: border,
         focusedBorder: OutlineInputBorder(

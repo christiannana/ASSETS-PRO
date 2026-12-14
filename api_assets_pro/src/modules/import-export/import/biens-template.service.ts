@@ -103,7 +103,7 @@ export class BiensTemplateService {
       'Import en masse de biens (Asset Pro)',
       `Remplissez la feuille « ${BIENS_SHEET} » : une ligne par bien, en conservant la ligne d’en-tête. Au plus ${MAX_IMPORT_ROWS.toLocaleString('fr-FR')} lignes, 2 feuilles et 5 Mo.`,
       'Les références (catégorie, site, zone, emplacement, service, centre de coûts, fournisseur) se saisissent par leur CODE, tel que listé plus bas sur cette feuille.',
-      'Le code du bien est généré automatiquement : il ne se saisit pas.',
+      'Saisissez le code de chaque bien dans la colonne code_bien. Deux lignes ne peuvent pas porter le même code, ni un code déjà enregistré.',
       'Lancez d’abord une SIMULATION : aucune donnée n’est créée et le rapport signale chaque erreur (ligne, colonne, message). Puis lancez l’EXÉCUTION.',
       'Sans l’option « partiel », une seule ligne en erreur annule tout l’import. Avec « partiel », les lignes valides sont importées et les autres rapportées.',
       'Les colonnes obligatoires ont un en-tête jaune.',

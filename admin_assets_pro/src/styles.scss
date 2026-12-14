@@ -67,6 +67,20 @@ table {
   background: #fff;
 }
 
+.form-dialog .mat-mdc-dialog-surface {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 24px 56px rgba(6, 36, 63, 0.28);
+}
+
+.form-dialog-backdrop {
+  background: rgba(6, 36, 63, 0.46);
+}
+
 .asset-sheet-dialog .mat-mdc-dialog-surface {
   height: 100%;
   padding: 0;

@@ -933,6 +933,7 @@ describe('Transferts — circuit, exécution atomique, périmètre et pièces (e
     const response = await http(adminToken)
       .post(`${API}/biens`)
       .send({
+        codeBien: `TR-${graph.prefix}-${serial}`,
         designation: `Bien transfert ${serial}`,
         categorieId: graph.categoryId,
         emplacementId: graph.placeIds[0],

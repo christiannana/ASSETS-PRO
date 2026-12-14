@@ -7,8 +7,8 @@
     <p>
       {{
         editing()
-          ? 'Seuls les champs modifiés sont envoyés.'
-          : 'Le code du bien est attribué à l’enregistrement.'
+          ? 'Seuls les champs modifiés sont envoyés. Le code du bien reste celui saisi à la création.'
+          : 'Saisissez le code du bien : il n’est plus attribué automatiquement.'
       }}
     </p>
   </div>
@@ -70,6 +70,27 @@
               <p>Ce qui identifie le bien dans le patrimoine.</p>
             </header>
             <div class="grid cols-3">
+              <label class="field">
+                <span>Code du bien</span>
+                <input
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="KHB-BAT-0001"
+                  [formField]="assetForm.codeBien"
+                />
+                <p class="hint">
+                  {{
+                    editing()
+                      ? 'Le code ne change plus après la création.'
+                      : 'Lettres, chiffres, tiret ou underscore. 40 caractères au plus.'
+                  }}
+                </p>
+                @if (message(assetForm.codeBien); as error) {
+                  <small>{{ error }}</small>
+                }
+              </label>
               <label class="field span-all">
                 <span>Désignation</span>
                 <input type="text" autocomplete="off" [formField]="assetForm.designation" />

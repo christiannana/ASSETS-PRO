@@ -44,7 +44,7 @@ const money = new MoneyPipe();
           @for (fact of section.facts; track fact.label) {
             <div class="fact">
               <dt>{{ fact.label }}</dt>
-              <dd [class.mono]="fact.mono">
+              <dd [class.mono]="fact.mono" [class.empty]="fact.value === '—'">
                 @if (fact.tag; as tag) {
                   <app-status-tag [label]="tag.label" [tone]="tag.tone" />
                 } @else {

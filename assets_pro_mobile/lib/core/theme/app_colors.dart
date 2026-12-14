@@ -19,6 +19,9 @@ abstract final class AppColors {
   static const surfaceCard = Color(0xFFFFFFFF);
   static const ink = Color(0xFF1B2430);
   static const inkMuted = Color(0xFF5C6B7A);
+
+  /// Leading and trailing icons inside text fields.
+  static const fieldIcon = Color(0xFF8E98A3);
   static const line = Color(0xFFE1E7EE);
 
   /// Field outline, about 3.4:1 against white (WCAG non-text contrast).

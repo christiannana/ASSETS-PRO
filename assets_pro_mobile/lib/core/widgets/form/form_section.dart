@@ -2,17 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 
-/// White card grouping related fields under an icon and a title.
+/// White card grouping related fields under a title.
 class FormSectionCard extends StatelessWidget {
   const FormSectionCard({
-    required this.icon,
     required this.title,
     required this.children,
     this.subtitle,
     super.key,
   });
 
-  final IconData icon;
   final String title;
   final String? subtitle;
   final List<Widget> children;
@@ -26,7 +24,7 @@ class FormSectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(icon: icon, title: title, subtitle: subtitle),
+            SectionHeader(title: title, subtitle: subtitle),
             const SizedBox(height: 16),
             for (var index = 0; index < children.length; index++) ...[
               if (index > 0) const SizedBox(height: 14),
@@ -40,63 +38,36 @@ class FormSectionCard extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    super.key,
-  });
+  const SectionHeader({required this.title, this.subtitle, super.key});
 
-  final IconData icon;
   final String title;
   final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.primary50,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Icon(icon, size: 22, color: AppColors.primary500),
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.success,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            height: 1.25,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      color: AppColors.inkMuted,
-                      fontSize: 14,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ],
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: 14,
+              height: 1.35,
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -107,11 +78,7 @@ final _cardDecoration = BoxDecoration(
   borderRadius: BorderRadius.circular(16),
   border: Border.all(color: AppColors.line),
   boxShadow: const [
-    BoxShadow(
-      color: AppColors.cardShadow,
-      blurRadius: 12,
-      offset: Offset(0, 4),
-    ),
+    BoxShadow(color: AppColors.cardShadow, blurRadius: 3, offset: Offset(0, 1)),
   ],
 );
 
@@ -242,8 +209,8 @@ class FormActionBar extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: AppColors.cardShadow,
-            blurRadius: 16,
-            offset: Offset(0, -4),
+            blurRadius: 4,
+            offset: Offset(0, -1),
           ),
         ],
       ),

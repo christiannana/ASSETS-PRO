@@ -47,12 +47,14 @@ describe('createPayload', () => {
     const payload = createPayload({
       ...emptyAssetModel(),
       designation: '  Portable  ',
+      codeBien: ' inf-1 ',
       categorieId: 'c1',
       emplacementId: 'e1',
       dateAcquisition: new Date(2026, 0, 15),
       valeurAcquisition: '850 000,50',
     });
     expect(payload).toEqual({
+      codeBien: 'INF-1',
       designation: 'Portable',
       categorieId: 'c1',
       emplacementId: 'e1',
@@ -67,6 +69,7 @@ describe('createPayload', () => {
     const payload = createPayload({
       ...emptyAssetModel(),
       designation: 'Camion',
+      codeBien: 'cam-2',
       categorieId: 'c2',
       emplacementId: 'e2',
       dateAcquisition: new Date(2026, 5, 1),
@@ -79,6 +82,7 @@ describe('createPayload', () => {
       coefficientDegressif: '1,75',
       numeroFacture: ' F-12 ',
     });
+    expect(payload['codeBien']).toBe('CAM-2');
     expect(payload['devise']).toBe('EUR');
     expect(payload['serviceId']).toBe('s1');
     expect(payload['modeAmortissement']).toBe('DEGRESSIF');

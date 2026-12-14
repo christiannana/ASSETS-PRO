@@ -4,7 +4,7 @@ import { User } from '../../../core/api/models/admin';
 import { formatDateTime } from '../../../core/ui/date-format';
 import { StatusLabel } from '../../../core/ui/labels';
 import { ACTIVE_OPTIONS, tagCell, textCell } from '../../referentials/shared/cells';
-import { ReferentialConfig, RowCommand } from '../../referentials/shared/referential-config';
+import { ReferentialConfig, RowCommand, CardView } from '../../referentials/shared/referential-config';
 import { ReferentialListPage } from '../../referentials/shared/referential-list-page';
 import { UserForm } from './user-form';
 
@@ -32,6 +32,46 @@ export function userState(user: User, now = new Date()): UserState {
 }
 
 const fullName = (user: User): string => `${user.prenom} ${user.nom}`;
+
+const AGENT_ROLE = 'AGENT_INVENTAIRE';
+
+function initials(user: User): string {
+  const first = user.prenom.trim().charAt(0);
+  const last = user.nom.trim().charAt(0);
+  return `${first}${last}`.toUpperCase() || '?';
+}
+
+function inventoryLabel(count: number): string {
+  return count > 1 ? 'biens inventoriés' : 'bien inventorié';
+}
+
+export function userCard(
+  user: User,
+  labelOf: (resource: 'services', id: string | null | undefined) => string,
+): CardView {
+  const agent = user.roles.some((role) => role.code === AGENT_ROLE);
+  const connection = formatDateTime(user.derniereConnexion);
+  return {
+    title: fullName(user),
+    subtitle: user.email,
+    initials: initials(user),
+    status: USER_STATE[userState(user)],
+    chips: user.roles.map((role) => role.libelle),
+    fields: [
+      { label: 'Matricule', value: user.matricule?.trim() || '—' },
+      { label: 'Service', value: labelOf('services', user.serviceId) || '—' },
+      { label: 'Dernière connexion', value: connection || 'Jamais connecté' },
+    ],
+    ...(agent
+      ? {
+          stat: {
+            value: user.biensInventories ?? 0,
+            label: inventoryLabel(user.biensInventories ?? 0),
+          },
+        }
+      : {}),
+  };
+}
 
 const COMMANDS: RowCommand<User>[] = [
   {
@@ -85,6 +125,7 @@ export const USERS_CONFIG: ReferentialConfig<User> = {
   // L'API refuse de supprimer son propre compte.
   deletable: (row, actor) => row.id !== actor.userId,
   commands: COMMANDS,
+  toCard: (row, labelOf) => userCard(row, labelOf),
   parents: [{ resource: 'services', id: (row) => row.serviceId }],
   filters: [
     { key: 'roleId', label: 'Rôle', options: (_values, lookups) => lookups.options('roles') },

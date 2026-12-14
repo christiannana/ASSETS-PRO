@@ -6,6 +6,7 @@ import '../../../core/app_scope.dart';
 import '../../../core/photos/asset_photo_compressor.dart';
 import '../../../core/photos/asset_photo_pipeline.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/confirm_operation_dialog.dart';
 import '../../../core/widgets/form/form_section.dart';
 import '../../../core/widgets/form/form_decoration.dart';
 import '../../../core/widgets/form/picker_field.dart';
@@ -15,16 +16,22 @@ import '../../inventory/domain/formats.dart';
 import '../domain/asset_options.dart';
 
 class AssetCreatePage extends StatefulWidget {
-  const AssetCreatePage({this.scannedCode, super.key});
+  const AssetCreatePage({this.scannedCode, this.editing, super.key});
 
   /// Present when the agent scanned a code that matches no asset yet.
   final String? scannedCode;
+
+  /// Present when an existing asset is opened from the home list.
+  final HomeEntry? editing;
 
   @override
   State<AssetCreatePage> createState() => _AssetCreatePageState();
 }
 
 class _AssetCreatePageState extends State<AssetCreatePage> {
+  static final _codePattern = RegExp(r'^[A-Z0-9][A-Z0-9_-]{0,39}$');
+
+  final _code = TextEditingController();
   final _designation = TextEditingController();
   final _valeur = TextEditingController();
   final _photos = AssetPhotoPipeline();
@@ -51,11 +58,26 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   var _submitted = false;
   String? _error;
 
-  bool get _fromScan => widget.scannedCode != null;
+  bool get _editing => widget.editing != null;
+
+  bool get _fromScan => widget.scannedCode != null && !_editing;
 
   num? get _amount => num.tryParse(
     _valeur.text.trim().replaceAll(',', '.').replaceAll(' ', ''),
   );
+
+  String? get _codeError {
+    if (!_submitted) return null;
+    final code = _normalizedCode;
+    if (code.isEmpty) return 'Saisissez le code du bien.';
+    if (!_codePattern.hasMatch(code)) {
+      return 'Lettres, chiffres, _ ou -, 40 caractères au plus.';
+    }
+    return null;
+  }
+
+  String get _normalizedCode =>
+      _code.text.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
   String? get _designationError =>
       _submitted && _designation.text.trim().isEmpty
@@ -82,11 +104,37 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
   }
 
   String? get _photoError =>
-      _submitted && _photoPath == null ? 'La photo est obligatoire.' : null;
+      _submitted &&
+          _photoPath == null &&
+          (widget.editing?.photoUrl ?? '').isEmpty
+      ? 'La photo est obligatoire.'
+      : null;
 
   @override
   void initState() {
     super.initState();
+    final editing = widget.editing;
+    if (editing != null) {
+      _code.text = editing.subtitle;
+      _designation.text = editing.title;
+      final amount = editing.valeurAcquisition;
+      if (amount != null) {
+        _valeur.text = amount == amount.roundToDouble()
+            ? amount.toInt().toString()
+            : amount.toString();
+      }
+      _categorieId = editing.categorieId;
+      _etat = canonicalCondition(editing.etat);
+      _statut = editing.statut ?? 'EN_STOCK';
+      _siteId = editing.siteId;
+      _zoneId = editing.zoneId;
+      _emplacementId = editing.emplacementId;
+      final parsed = DateTime.tryParse(editing.dateAcquisition ?? '');
+      if (parsed != null) _date = parsed;
+    } else {
+      _code.text = widget.scannedCode ?? '';
+    }
+    _code.addListener(_refresh);
     _designation.addListener(_refresh);
     _valeur.addListener(_refresh);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -100,10 +148,21 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
 
   @override
   void dispose() {
+    _code.dispose();
     _designation.dispose();
     _valeur.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  List<NamedRef> _withCurrent(
+    List<NamedRef> options,
+    String? id,
+    String? label,
+  ) {
+    if (id == null || options.any((option) => option.id == id)) return options;
+    if (label == null || label.isEmpty) return options;
+    return [NamedRef(id: id, label: label), ...options];
   }
 
   Future<void> _load() async {
@@ -111,9 +170,30 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
     try {
       final results = await Future.wait([api.categories(), api.sites()]);
       if (!mounted) return;
+      final edit = widget.editing;
+      var zones = const <NamedRef>[];
+      var places = const <NamedRef>[];
+      if (edit?.siteId != null) {
+        zones = await api.zones(edit!.siteId!);
+        if (!mounted) return;
+        if (edit.zoneId != null) {
+          places = await api.places(edit.zoneId!);
+          if (!mounted) return;
+        }
+      }
       setState(() {
-        _categories = results[0];
-        _sites = results[1];
+        _categories = _withCurrent(
+          results[0],
+          edit?.categorieId,
+          edit?.categorieLabel,
+        );
+        _sites = _withCurrent(results[1], edit?.siteId, edit?.siteLabel);
+        _zones = _withCurrent(zones, edit?.zoneId, edit?.zoneLabel);
+        _places = _withCurrent(
+          places,
+          edit?.emplacementId,
+          edit?.emplacementLabel,
+        );
         _loading = false;
       });
     } catch (error) {
@@ -231,13 +311,16 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
 
   Future<void> _save() async {
     final designation = _designation.text.trim();
+    final code = _normalizedCode;
     final amount = _amount;
     setState(() => _submitted = true);
-    if (designation.isEmpty ||
+    if (code.isEmpty ||
+        !_codePattern.hasMatch(code) ||
+        designation.isEmpty ||
         _categorieId == null ||
         _emplacementId == null ||
         amount == null ||
-        _photoPath == null) {
+        (_photoPath == null && (widget.editing?.photoUrl ?? '').isEmpty)) {
       setState(
         () => _error = 'Complétez les champs signalés en rouge pour continuer.',
       );
@@ -250,6 +333,14 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
       }
       return;
     }
+    final confirmed = await confirmOperation(
+      context,
+      title: _editing
+          ? 'Enregistrer les modifications ?'
+          : (_fromScan ? 'Créer et inventorier ?' : 'Créer ce bien ?'),
+      detail: '$designation\n$code',
+    );
+    if (!confirmed || !mounted) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -257,7 +348,34 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
     final api = AppScope.of(context).api;
     final date = toIsoDate(_date);
     try {
+      final editing = widget.editing;
+      if (editing != null) {
+        final version = editing.version;
+        if (version == null) {
+          setState(() {
+            _saving = false;
+            _error = 'Ce bien ne peut pas être modifié pour le moment.';
+          });
+          return;
+        }
+        await api.updateAsset(
+          id: editing.id,
+          version: version,
+          designation: designation,
+          categorieId: _categorieId!,
+          emplacementId: _emplacementId!,
+          dateAcquisition: date,
+          valeurAcquisition: amount,
+          etat: _etat,
+          statut: _statut,
+          photoPath: _photoPath,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop(true);
+        return;
+      }
       _createdId ??= await api.createAsset(
+        codeBien: code,
         designation: designation,
         categorieId: _categorieId!,
         emplacementId: _emplacementId!,
@@ -293,7 +411,11 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
     return Scaffold(
       backgroundColor: AppColors.surfacePage,
       appBar: AppBar(
-        title: Text(_fromScan ? 'Nouveau bien inventorié' : 'Créer un bien'),
+        title: Text(
+          _editing
+              ? 'Modifier le bien'
+              : (_fromScan ? 'Nouveau bien inventorié' : 'Créer un bien'),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -305,7 +427,7 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 if (_fromScan) ...[
                   FormNote(
                     text:
-                        'Le code ${widget.scannedCode} ne correspond à aucun bien. La photo sera enregistrée sur le bien, puis sur le constat.',
+                        'Le code ${widget.scannedCode} ne correspond à aucun bien. Il est proposé comme code du nouveau bien. La photo sera enregistrée sur le bien, puis sur le constat.',
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -314,9 +436,21 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                   const SizedBox(height: 16),
                 ],
                 FormSectionCard(
-                  icon: Icons.inventory_2_outlined,
                   title: 'Identification',
                   children: [
+                    TextField(
+                      key: const Key('field-code'),
+                      controller: _code,
+                      readOnly: _editing,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      decoration: appFieldDecoration(
+                        label: 'Code du bien',
+                        icon: Icons.tag_outlined,
+                        errorText: _codeError,
+                      ),
+                    ),
                     TextField(
                       key: const Key('field-designation'),
                       controller: _designation,
@@ -344,7 +478,6 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 ),
                 const SizedBox(height: 16),
                 FormSectionCard(
-                  icon: Icons.place_outlined,
                   title: 'Localisation',
                   subtitle: 'Site, zone puis emplacement du bien.',
                   children: [
@@ -392,7 +525,6 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 ),
                 const SizedBox(height: 16),
                 FormSectionCard(
-                  icon: Icons.fact_check_outlined,
                   title: 'État et statut',
                   children: [
                     PickerField(
@@ -419,7 +551,6 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 ),
                 const SizedBox(height: 16),
                 FormSectionCard(
-                  icon: Icons.receipt_long_outlined,
                   title: 'Acquisition',
                   children: [
                     TapField(
@@ -456,6 +587,7 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
                 const SizedBox(height: 16),
                 PhotoCaptureField(
                   path: _photoPath,
+                  networkUrl: widget.editing?.photoUrl,
                   busy: _preparingPhoto,
                   errorText: _photoError,
                   onCapture: _takePhoto,
@@ -468,10 +600,16 @@ class _AssetCreatePageState extends State<AssetCreatePage> {
           : FormActionBar(
               buttonKey: const Key('save-asset'),
               busy: _saving,
-              icon: _fromScan ? Icons.qr_code_scanner : Icons.check,
+              icon: _editing
+                  ? Icons.save_outlined
+                  : (_fromScan ? Icons.qr_code_scanner : Icons.check),
               label: _saving
                   ? 'Enregistrement…'
-                  : (_fromScan ? 'Créer et inventorier' : 'Créer le bien'),
+                  : (_editing
+                        ? 'Enregistrer'
+                        : (_fromScan
+                              ? 'Créer et inventorier'
+                              : 'Créer le bien')),
               onPressed: _saving || _preparingPhoto ? null : _save,
             ),
     );

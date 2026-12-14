@@ -170,6 +170,19 @@ export async function loadImportReferences(
     }
   }
 
+  const existingCodes = new Set<string>();
+  const codes = distinctLower(rows.map((row) => row.codeBien));
+  if (codes.length > 0) {
+    const found = await manager.query<{ code: string }[]>(
+      `SELECT lower(code_bien) AS code FROM biens_immos
+       WHERE deleted_at IS NULL AND lower(code_bien) = ANY($1::text[])`,
+      [codes],
+    );
+    for (const row of found) {
+      existingCodes.add(row.code);
+    }
+  }
+
   return {
     categories,
     places,
@@ -177,6 +190,7 @@ export async function loadImportReferences(
     centresCout,
     fournisseurs,
     existingSerials,
+    existingCodes,
     defaultCurrency,
   };
 }

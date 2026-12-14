@@ -37,6 +37,16 @@ export const MAX_REPORTED_ERROR_ROWS = 1_000;
 
 export const BIENS_COLUMNS: readonly BiensColumn[] = [
   {
+    key: 'code_bien',
+    required: true,
+    kind: 'text',
+    maxLength: 40,
+    description:
+      'Code unique du bien (40 caractères au plus : lettres, chiffres, « _ » ou « - »). Il n’est pas généré.',
+    example: 'KHB-BAT-0001',
+    width: 18,
+  },
+  {
     key: 'designation',
     required: true,
     kind: 'text',

@@ -1,10 +1,11 @@
 import { Asset, AssetCondition, AssetStatus } from '../../core/api/models/assets';
 import { fromIsoDate, toIsoDate } from '../../core/ui/date-format';
 import { formatRate } from '../../core/ui/number-format';
-import { blankToNull, numberOrNull } from '../referentials/shared/form-utils';
+import { blankToNull, normalizeCode, numberOrNull } from '../referentials/shared/form-utils';
 
 /** Tout ce que la page de création / modification manipule. Les nombres restent du texte saisi. */
 export interface AssetFormModel {
+  codeBien: string;
   designation: string;
   description: string;
   urlPhoto: string;
@@ -37,6 +38,7 @@ export interface AssetFormModel {
 
 export function emptyAssetModel(): AssetFormModel {
   return {
+    codeBien: '',
     designation: '',
     description: '',
     urlPhoto: '',
@@ -84,6 +86,7 @@ function decimalText(value: string | null): string {
  */
 export function modelFromAsset(asset: Asset): AssetFormModel {
   return {
+    codeBien: asset.codeBien,
     designation: asset.designation,
     description: asset.description ?? '',
     urlPhoto: asset.urlPhoto ?? '',
@@ -118,6 +121,7 @@ export function modelFromAsset(asset: Asset): AssetFormModel {
 /** Corps de `POST /biens` : seulement ce qui est renseigné, le reste vient de la catégorie. */
 export function createPayload(model: AssetFormModel): Record<string, unknown> {
   const payload: Record<string, unknown> = {
+    codeBien: normalizeCode(model.codeBien),
     designation: model.designation.trim(),
     categorieId: model.categorieId,
     emplacementId: model.emplacementId,

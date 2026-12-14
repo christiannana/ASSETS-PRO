@@ -73,6 +73,7 @@ describe('Biens (e2e)', () => {
       .post(`${API}/biens`)
       .set(...auth)
       .send({
+        codeBien: `BIEN-${suffix}`,
         designation: 'Ordinateur de test',
         categorieId: category.body.id,
         emplacementId: place.body.id,
@@ -87,9 +88,7 @@ describe('Biens (e2e)', () => {
       codeBien: string;
       codeBarreActif: { valeur: string };
     };
-    expect(createdBody.codeBien).toMatch(
-      new RegExp(`^C${suffix}-S${suffix}-2026-\\d{5}$`),
-    );
+    expect(createdBody.codeBien).toBe(`BIEN-${suffix}`);
     expect(createdBody.codeBarreActif.valeur).toBe(createdBody.codeBien);
     expect(createdBody.id.charAt(14)).toBe('7');
 

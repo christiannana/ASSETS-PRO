@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'app/assets_pro_app.dart';
 import 'core/api/api_client.dart';
 import 'core/app_scope.dart';
+import 'core/routing/app_routes.dart';
 import 'core/session/session_controller.dart';
 import 'core/session/session_scope.dart';
 import 'core/theme/app_colors.dart';
@@ -38,6 +39,7 @@ class AssetsProRoot extends StatefulWidget {
 class _AssetsProRootState extends State<AssetsProRoot> {
   final _session = SessionController();
   late final ApiClient _api;
+  var _ready = false;
 
   @override
   void initState() {
@@ -48,7 +50,9 @@ class _AssetsProRootState extends State<AssetsProRoot> {
 
   Future<void> _restore() async {
     final session = await _api.restore();
-    if (session != null && mounted) _session.adopt(session);
+    if (!mounted) return;
+    if (session != null) _session.adopt(session);
+    setState(() => _ready = true);
   }
 
   @override
@@ -64,7 +68,13 @@ class _AssetsProRootState extends State<AssetsProRoot> {
       child: AppScope(
         api: _api,
         scanBarcode: widget.scanBarcode ?? scanWithCamera,
-        child: const AssetsProApp(),
+        child: _ready
+            ? AssetsProApp(
+                initialRoute: _session.isSignedIn
+                    ? AppRoutes.menu
+                    : AppRoutes.login,
+              )
+            : const ColoredBox(color: AppColors.surfacePage),
       ),
     );
   }

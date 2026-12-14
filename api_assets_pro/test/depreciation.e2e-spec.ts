@@ -1301,6 +1301,7 @@ describe('Amortissements — calcul, plan, liste, verrouillage (e2e)', () => {
     const response = await http(adminToken)
       .post(`${API}/biens`)
       .send({
+        codeBien: `AM-${suffix}-${serial}`,
         designation: `Bien amortissement ${serial}`,
         categorieId: cat1,
         emplacementId: place,

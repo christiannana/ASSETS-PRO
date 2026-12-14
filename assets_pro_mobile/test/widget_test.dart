@@ -36,6 +36,11 @@ void main() {
     return ApiClient(dio: dio);
   }
 
+  Future<void> openApp(WidgetTester tester, Widget app) async {
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> signIn(WidgetTester tester) async {
     await tester.enterText(
       find.byKey(const Key('login-username')),
@@ -50,7 +55,7 @@ void main() {
   }
 
   testWidgets('la connexion refuse un formulaire vide', (tester) async {
-    await tester.pumpWidget(AssetsProRoot(api: fakeApi()));
+    await openApp(tester, AssetsProRoot(api: fakeApi()));
 
     expect(find.text('ASSETS PRO'), findsOneWidget);
     expect(find.bySemanticsLabel('Logo ASSETS PRO'), findsOneWidget);
@@ -68,8 +73,18 @@ void main() {
     expect(find.text('Nouveau Scan'), findsNothing);
   });
 
+  testWidgets('une session enregistrée ouvre l’accueil', (tester) async {
+    SharedPreferences.setMockInitialValues({'refreshToken': 'stored-refresh'});
+    await openApp(tester, AssetsProRoot(api: fakeApi()));
+
+    expect(find.text('Nouveau Scan'), findsOneWidget);
+    expect(find.text('Se connecter'), findsNothing);
+    expect(find.text('Bonjour, Christian Nana'), findsOneWidget);
+  });
+
   testWidgets('une connexion refusée s’ouvre dans une fenêtre', (tester) async {
-    await tester.pumpWidget(
+    await openApp(
+      tester,
       AssetsProRoot(
         api: fakeApi(
           loginStatus: 401,
@@ -96,9 +111,7 @@ void main() {
     tester,
   ) async {
     final gate = Completer<void>();
-    await tester.pumpWidget(
-      AssetsProRoot(api: fakeApi(loginGate: gate.future)),
-    );
+    await openApp(tester, AssetsProRoot(api: fakeApi(loginGate: gate.future)));
     await tester.enterText(
       find.byKey(const Key('login-username')),
       'christian',
@@ -125,7 +138,7 @@ void main() {
   testWidgets('l’icône de notification ouvre la page des notifications', (
     tester,
   ) async {
-    await tester.pumpWidget(AssetsProRoot(api: fakeApi()));
+    await openApp(tester, AssetsProRoot(api: fakeApi()));
     await signIn(tester);
 
     await tester.tap(find.byKey(const Key('app-bar-notifications')));
@@ -156,7 +169,7 @@ void main() {
   testWidgets('le bouton flottant propose de créer un bien ou de scanner', (
     tester,
   ) async {
-    await tester.pumpWidget(AssetsProRoot(api: fakeApi()));
+    await openApp(tester, AssetsProRoot(api: fakeApi()));
     await signIn(tester);
 
     expect(find.text('Nouveau Scan'), findsOneWidget);

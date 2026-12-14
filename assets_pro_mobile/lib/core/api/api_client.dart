@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -28,17 +29,25 @@ class ApiClient {
   String? _accessToken;
   String? _refreshToken;
 
+  static const _refreshTokenKey = 'refreshToken';
+  static const _profileKey = 'sessionProfile';
+
   Future<AuthSession?> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    final refresh = prefs.getString('refreshToken');
+    final refresh = prefs.getString(_refreshTokenKey);
     if (refresh == null || refresh.isEmpty) return null;
     _refreshToken = refresh;
     try {
       await _refresh();
-      return _loadMe();
-    } catch (_) {
-      await clear();
-      return null;
+      final session = await _loadMe();
+      await _remember(session);
+      return session;
+    } catch (error) {
+      if (error is ApiException && error.kind == ApiFailureKind.unauthorized) {
+        await clear();
+        return null;
+      }
+      return _cachedSession(prefs, refresh);
     }
   }
 
@@ -51,9 +60,9 @@ class ApiClient {
     );
     _accessToken = body['accessToken'] as String;
     _refreshToken = body['refreshToken'] as String;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('refreshToken', _refreshToken!);
-    return _loadMe();
+    final session = await _loadMe();
+    await _remember(session);
+    return session;
   }
 
   Future<void> logout() async {
@@ -61,7 +70,8 @@ class ApiClient {
     _accessToken = null;
     _refreshToken = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('refreshToken');
+    await prefs.remove(_refreshTokenKey);
+    await prefs.remove(_profileKey);
     if (refresh == null) return;
     try {
       await _send(
@@ -79,18 +89,54 @@ class ApiClient {
     _accessToken = null;
     _refreshToken = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('refreshToken');
+    await prefs.remove(_refreshTokenKey);
+    await prefs.remove(_profileKey);
+  }
+
+  Future<void> _remember(AuthSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_refreshTokenKey, session.refreshToken);
+    await prefs.setString(
+      _profileKey,
+      jsonEncode({
+        'id': session.userId,
+        'prenom': session.prenom,
+        'nom': session.nom,
+        'matricule': session.matricule,
+      }),
+    );
+  }
+
+  AuthSession? _cachedSession(SharedPreferences prefs, String refresh) {
+    final raw = prefs.getString(_profileKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Map) return null;
+      final id = data['id'];
+      if (id is! String || id.isEmpty) return null;
+      return AuthSession(
+        accessToken: '',
+        refreshToken: refresh,
+        userId: id,
+        prenom: data['prenom'] as String? ?? '',
+        nom: data['nom'] as String? ?? '',
+        matricule: data['matricule'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<HomeEntry>> home(String userId) async {
     final assets = await _page('/biens', {
       'createdBy': userId,
-      'limit': '50',
+      'limit': '20',
       'sort': 'createdAt:desc',
     });
     final inventories = await _page('/inventaires', {
       'utilisateurId': userId,
-      'limit': '50',
+      'limit': '20',
     });
     final entries = <HomeEntry>[
       for (final row in assets)
@@ -103,6 +149,23 @@ class ApiClient {
               DateTime.tryParse(row['createdAt']?.toString() ?? '') ??
               DateTime.now(),
           review: row['etat'] == 'DEFECTUEUX' || row['etat'] == 'HORS_SERVICE',
+          photoUrl: _text(row['urlPhoto']),
+          bienId: row['id'] as String,
+          etat: _text(row['etat']),
+          statut: _text(row['statut']),
+          categorieId: _nodeId(row['categorie']),
+          categorieLabel: _nodeLabel(row['categorie']),
+          siteId: _nodeId(_child(row['emplacement'], 'site')),
+          siteLabel: _nodeLabel(_child(row['emplacement'], 'site')),
+          zoneId: _nodeId(_child(row['emplacement'], 'zone')),
+          zoneLabel: _nodeLabel(_child(row['emplacement'], 'zone')),
+          emplacementId: _nodeId(_child(row['emplacement'], 'emplacement')),
+          emplacementLabel: _nodeLabel(
+            _child(row['emplacement'], 'emplacement'),
+          ),
+          dateAcquisition: _dateText(row['dateAcquisition']),
+          valeurAcquisition: _numOf(row['valeurAcquisition']),
+          version: _intOf(row['version']),
         ),
       for (final row in inventories)
         HomeEntry(
@@ -116,9 +179,23 @@ class ApiClient {
           review:
               row['etatConstate'] == 'DEFECTUEUX' ||
               row['etatConstate'] == 'HORS_SERVICE',
+          photoUrl: _text(row['urlPhoto']),
+          bienId: _text(row['bienId']),
+          etat: _text(row['etatConstate']),
+          siteId: _text(row['siteId']),
+          siteLabel: _pairLabel(row['siteCode'], row['siteNom']),
+          zoneId: _text(row['zoneId']),
+          zoneLabel: _pairLabel(row['zoneCode'], row['zoneNom']),
+          emplacementId: _text(row['emplacementConstateId']),
+          emplacementLabel: _pairLabel(
+            row['emplacementCode'],
+            row['emplacementNom'],
+          ),
+          commentaire: _text(row['commentaire']),
         ),
     ];
     entries.sort((a, b) => b.at.compareTo(a.at));
+    if (entries.length > 20) return entries.sublist(0, 20);
     return entries;
   }
 
@@ -131,15 +208,11 @@ class ApiClient {
       _named('/sites', (row) => '${row['code']} — ${row['nom']}');
 
   Future<List<NamedRef>> zones(String siteId) {
-    return _named('/zones', (row) => '${row['code']} — ${row['nom']}', {
-      'siteId': siteId,
-    });
+    return _places('/zones', 'nom', {'siteId': siteId});
   }
 
   Future<List<NamedRef>> places(String zoneId) {
-    return _named('/emplacements', (row) => '${row['code']} — ${row['nom']}', {
-      'zoneId': zoneId,
-    });
+    return _places('/emplacements', 'nom', {'zoneId': zoneId});
   }
 
   /// Null when the scanned value matches no asset.
@@ -149,12 +222,7 @@ class ApiClient {
         'GET',
         '/biens/scan/${Uri.encodeComponent(value)}',
       );
-      return ScannedAsset(
-        id: body['id'] as String,
-        codeBien: body['codeBien'] as String? ?? value,
-        designation: body['designation'] as String? ?? 'Bien',
-        etat: body['etat'] as String? ?? 'BON',
-      );
+      return ScannedAsset.fromJson(body, fallbackCode: value);
     } on ApiException catch (error) {
       if (error.statusCode == 404 ||
           error.message.toLowerCase().contains('inconnu') ||
@@ -166,6 +234,7 @@ class ApiClient {
   }
 
   Future<String> createAsset({
+    required String codeBien,
     required String designation,
     required String categorieId,
     required String emplacementId,
@@ -178,6 +247,7 @@ class ApiClient {
     final body = await _sendFile(
       '/biens',
       fields: {
+        'codeBien': codeBien,
         'designation': designation,
         'categorieId': categorieId,
         'emplacementId': emplacementId,
@@ -190,6 +260,36 @@ class ApiClient {
       filePath: photoPath,
     );
     return body['id'] as String;
+  }
+
+  Future<void> updateAsset({
+    required String id,
+    required int version,
+    required String designation,
+    required String categorieId,
+    required String emplacementId,
+    required String dateAcquisition,
+    required num valeurAcquisition,
+    required String etat,
+    required String statut,
+    String? photoPath,
+  }) async {
+    await _send(
+      'PATCH',
+      '/biens/$id',
+      json: {
+        'version': version,
+        'designation': designation,
+        'categorieId': categorieId,
+        'emplacementId': emplacementId,
+        'dateAcquisition': dateAcquisition,
+        'valeurAcquisition': valeurAcquisition,
+        'etat': etat,
+        'statut': statut,
+      },
+    );
+    if (photoPath == null) return;
+    await _sendFile('/biens/$id/photo', fields: const {}, filePath: photoPath);
   }
 
   Future<void> createInventory({
@@ -212,16 +312,45 @@ class ApiClient {
     );
   }
 
+  Future<void> updateInventory({
+    required String id,
+    required String etat,
+    required String emplacementId,
+    String? commentaire,
+    String? photoPath,
+  }) async {
+    final fields = {
+      'etatConstate': etat,
+      'emplacementConstateId': emplacementId,
+      'commentaire': commentaire ?? '',
+    };
+    if (photoPath == null) {
+      await _send('PATCH', '/inventaires/$id', json: fields);
+      return;
+    }
+    await _sendFile(
+      '/inventaires/$id',
+      fields: fields,
+      filePath: photoPath,
+      method: 'PATCH',
+    );
+  }
+
   Future<AuthSession> _loadMe() async {
-    final me = await _send('GET', '/auth/me');
+    final me = await profile();
     return AuthSession(
       accessToken: _accessToken!,
       refreshToken: _refreshToken!,
-      userId: me['id'] as String,
-      prenom: me['prenom'] as String? ?? '',
-      nom: me['nom'] as String? ?? '',
-      matricule: me['matricule'] as String?,
+      userId: me.id,
+      prenom: me.prenom,
+      nom: me.nom,
+      matricule: me.matricule,
     );
+  }
+
+  Future<AccountProfile> profile() async {
+    final me = await _send('GET', '/auth/me');
+    return AccountProfile.fromJson(me);
   }
 
   Future<List<Map<String, dynamic>>> _page(
@@ -248,6 +377,28 @@ class ApiClient {
         if (row['id'] is String)
           NamedRef(id: row['id'] as String, label: label(row)),
     ];
+  }
+
+  Future<List<NamedRef>> _places(
+    String path,
+    String nameKey,
+    Map<String, String> query,
+  ) async {
+    final rows = await _page(path, {'limit': '100', ...query});
+    final refs = [
+      for (final row in rows)
+        if (row['id'] is String) _codedRef(row, nameKey),
+    ];
+    refs.sort((a, b) {
+      final byName = (a.title ?? a.label).toLowerCase().compareTo(
+        (b.title ?? b.label).toLowerCase(),
+      );
+      if (byName != 0) return byName;
+      return (a.code ?? '').toLowerCase().compareTo(
+        (b.code ?? '').toLowerCase(),
+      );
+    });
+    return refs;
   }
 
   Future<Map<String, dynamic>> _send(
@@ -292,10 +443,11 @@ class ApiClient {
     String path, {
     required Map<String, String> fields,
     required String filePath,
+    String method = 'POST',
     bool retried = false,
   }) async {
     try {
-      final response = await _dio.post<dynamic>(
+      final response = await _dio.request<dynamic>(
         path,
         data: FormData.fromMap({
           ...fields,
@@ -305,6 +457,7 @@ class ApiClient {
           ),
         }),
         options: Options(
+          method: method,
           headers: _authHeader(true),
           sendTimeout: apiUploadTimeout,
           receiveTimeout: apiUploadTimeout,
@@ -315,8 +468,13 @@ class ApiClient {
         path: path,
         auth: true,
         retried: retried,
-        retry: () =>
-            _sendFile(path, fields: fields, filePath: filePath, retried: true),
+        retry: () => _sendFile(
+          path,
+          fields: fields,
+          filePath: filePath,
+          method: method,
+          retried: true,
+        ),
       );
     } on DioException catch (error) {
       throw failureFromDio(error);
@@ -357,11 +515,77 @@ class ApiClient {
     _accessToken = body['accessToken'] as String;
     _refreshToken = body['refreshToken'] as String;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('refreshToken', _refreshToken!);
+    await prefs.setString(_refreshTokenKey, _refreshToken!);
   }
 
   Map<String, String>? _authHeader(bool auth) {
-    if (!auth || _accessToken == null) return null;
+    if (!auth || _accessToken == null || _accessToken!.isEmpty) return null;
     return {'Authorization': 'Bearer $_accessToken'};
   }
+}
+
+NamedRef _codedRef(Map<String, dynamic> row, String nameKey) {
+  final code = row['code']?.toString().trim() ?? '';
+  final name = row[nameKey]?.toString().trim() ?? '';
+  final label = [
+    if (code.isNotEmpty) code,
+    if (name.isNotEmpty) name,
+  ].join(' — ');
+  return NamedRef(
+    id: row['id'] as String,
+    label: label.isEmpty ? 'Sans nom' : label,
+    code: code.isEmpty ? null : code,
+    title: name.isEmpty ? null : name,
+  );
+}
+
+String? _text(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+String? _dateText(Object? value) {
+  final text = _text(value);
+  if (text == null || text.length < 10) return null;
+  return text.substring(0, 10);
+}
+
+int? _intOf(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '');
+}
+
+num? _numOf(Object? value) {
+  if (value is num) return value;
+  return num.tryParse(value?.toString() ?? '');
+}
+
+Object? _child(Object? node, String key) {
+  if (node is Map) return node[key];
+  return null;
+}
+
+String? _nodeId(Object? node) {
+  if (node is Map && node['id'] is String) return node['id'] as String;
+  return null;
+}
+
+String? _nodeLabel(Object? node) {
+  if (node is! Map) return null;
+  return _pairLabel(
+    node['code'] ?? node['libelle'],
+    node['nom'] ?? node['libelle'],
+  );
+}
+
+String? _pairLabel(Object? code, Object? name) {
+  final left = code?.toString().trim() ?? '';
+  final right = name?.toString().trim() ?? '';
+  if (left.isNotEmpty && right.isNotEmpty && left != right) {
+    return '$left — $right';
+  }
+  if (left.isNotEmpty) return left;
+  if (right.isNotEmpty) return right;
+  return null;
 }

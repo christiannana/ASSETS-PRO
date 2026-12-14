@@ -5,13 +5,8 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
-import {
-  assetSequenceKey,
-  formatAssetCode,
-} from '../../../common/assets/codes';
 import { uuidV7 } from '../../../common/ids/uuid-v7';
 import { unprocessable } from '../../../common/referentials/http';
-import { reserveSequenceRange } from '../../../common/sequences/next-sequence';
 import {
   AssetSnapshotSource,
   assetSnapshot,
@@ -40,7 +35,7 @@ import {
   safeFileName,
 } from './import-jobs.service';
 
-/** Serializes the imports so that two files cannot reserve codes or serials concurrently. */
+/** Serializes the imports so that two files cannot take the same code or serial concurrently. */
 const IMPORT_LOCK = 'asset-pro:import-export:biens';
 const INSERT_BATCH = 500;
 const MIB = 1024 * 1024;
@@ -303,10 +298,7 @@ export class BiensImportService {
     withBarcodes: boolean,
     actor: AuthenticatedUser,
   ): Promise<void> {
-    const codes = await this.reserveCodes(manager, resolved);
-    const created = resolved.map((item) =>
-      this.toAsset(item, codes.get(item) as string, actor.userId),
-    );
+    const created = resolved.map((item) => this.toAsset(item, actor.userId));
     for (let start = 0; start < created.length; start += INSERT_BATCH) {
       const batch = created.slice(start, start + INSERT_BATCH);
       await manager.insert(Asset, batch as never);
@@ -338,46 +330,8 @@ export class BiensImportService {
     }
   }
 
-  /**
-   * One range per sequence key, reserved in sorted key order (two bulk operations can then
-   * never wait for each other), assigned in file order.
-   */
-  private async reserveCodes(
-    manager: EntityManager,
-    resolved: readonly ResolvedAssetRow[],
-  ): Promise<Map<ResolvedAssetRow, string>> {
-    const groups = new Map<string, ResolvedAssetRow[]>();
-    for (const item of resolved) {
-      const key = assetSequenceKey(item.prefixe, item.siteCode, item.year);
-      const group = groups.get(key);
-      if (group) {
-        group.push(item);
-      } else {
-        groups.set(key, [item]);
-      }
-    }
-    const codes = new Map<ResolvedAssetRow, string>();
-    for (const key of [...groups.keys()].sort()) {
-      const group = groups.get(key) as ResolvedAssetRow[];
-      const first = await reserveSequenceRange(manager, key, group.length);
-      group.forEach((item, index) => {
-        codes.set(
-          item,
-          formatAssetCode(
-            item.prefixe,
-            item.siteCode,
-            item.year,
-            first + index,
-          ),
-        );
-      });
-    }
-    return codes;
-  }
-
   private toAsset(
     item: ResolvedAssetRow,
-    codeBien: string,
     userId: string,
   ): AssetSnapshotSource &
     Pick<Asset, 'id' | 'numeroFacture' | 'numeroBonCommande' | 'urlPhoto'> & {
@@ -387,7 +341,7 @@ export class BiensImportService {
     const row = item.row;
     return {
       id: uuidV7(),
-      codeBien,
+      codeBien: row.codeBien,
       designation: row.designation,
       description: row.description,
       categorieId: item.categorieId,

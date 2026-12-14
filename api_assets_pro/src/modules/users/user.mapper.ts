@@ -30,6 +30,11 @@ export interface UserResponse {
   updatedAt: Date;
   deletedAt: Date | null;
   roles: RoleRef[];
+  /**
+   * Nombre de biens distincts inventoriés par cet utilisateur.
+   * `null` s'il n'a pas le rôle agent d'inventaire.
+   */
+  biensInventories: number | null;
   sites?: SiteRef[];
 }
 
@@ -37,6 +42,7 @@ export function toUserResponse(
   user: User,
   roles: RoleRef[],
   sites?: SiteRef[],
+  biensInventories: number | null = null,
 ): UserResponse {
   return {
     id: user.id,
@@ -55,6 +61,7 @@ export function toUserResponse(
     updatedAt: user.updatedAt,
     deletedAt: user.deletedAt,
     roles,
+    biensInventories,
     ...(sites !== undefined ? { sites } : {}),
   };
 }

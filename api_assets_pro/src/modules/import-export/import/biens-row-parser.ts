@@ -1,5 +1,10 @@
 import Decimal from 'decimal.js';
 import {
+  ASSET_CODE_MESSAGE,
+  ASSET_CODE_PATTERN,
+  normalizeAssetCode,
+} from '../../../common/assets/codes';
+import {
   creationStatusAllowed,
   isIsoDate,
   todayUtc,
@@ -36,6 +41,7 @@ export interface ParsedAssetRow {
   marque: string | null;
   modele: string | null;
   numeroSerie: string | null;
+  codeBien: string;
   numeroFacture: string | null;
   numeroBonCommande: string | null;
   dateMiseEnService: string | null;
@@ -253,6 +259,23 @@ class RowReader {
   }
 }
 
+function readAssetCode(reader: RowReader): string | null {
+  const value = reader.text('code_bien');
+  if (value === null) {
+    return null;
+  }
+  const code = normalizeAssetCode(value);
+  if (code === '') {
+    reader.fail('code_bien', 'Champ obligatoire.');
+    return null;
+  }
+  if (!ASSET_CODE_PATTERN.test(code)) {
+    reader.fail('code_bien', ASSET_CODE_MESSAGE);
+    return null;
+  }
+  return code;
+}
+
 /**
  * Validates the syntax of one row (required fields, types, ranges, lists of values,
  * consistency between the dates and the amounts). Pure: no database access. Returns every
@@ -265,6 +288,7 @@ export function parseBiensRow(
 ): { row: ParsedAssetRow | null; errors: RowError[] } {
   const reader = new RowReader(ligne, cells);
   const designation = reader.text('designation');
+  const codeBien = readAssetCode(reader);
   const categorie = reader.text('categorie');
   const site = reader.text('site');
   const zone = reader.text('zone');
@@ -371,6 +395,7 @@ export function parseBiensRow(
   if (
     reader.errors.length > 0 ||
     designation === null ||
+    codeBien === null ||
     categorie === null ||
     site === null ||
     zone === null ||
@@ -386,6 +411,7 @@ export function parseBiensRow(
     row: {
       ligne,
       designation,
+      codeBien,
       categorie,
       site,
       zone,

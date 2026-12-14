@@ -107,10 +107,29 @@ export class UsersService {
       this.dataSource.manager,
       page.data.map((user) => user.id),
     );
+    const counts = await this.loadInventoryCounts(
+      this.dataSource.manager,
+      page.data
+        .filter((user) =>
+          (roles.get(user.id) ?? []).some(
+            (role) => role.code === ROLE_CODES.AGENT_INVENTAIRE,
+          ),
+        )
+        .map((user) => user.id),
+    );
     return {
-      data: page.data.map((user) =>
-        toUserResponse(user, roles.get(user.id) ?? []),
-      ),
+      data: page.data.map((user) => {
+        const userRoles = roles.get(user.id) ?? [];
+        const agent = userRoles.some(
+          (role) => role.code === ROLE_CODES.AGENT_INVENTAIRE,
+        );
+        return toUserResponse(
+          user,
+          userRoles,
+          undefined,
+          agent ? (counts.get(user.id) ?? 0) : null,
+        );
+      }),
       meta: page.meta,
     };
   }
@@ -473,6 +492,37 @@ export class UsersService {
         ORDER BY s.code`,
       [user.id],
     );
-    return toUserResponse(user, roles.get(user.id) ?? [], sites);
+    const userRoles = roles.get(user.id) ?? [];
+    return toUserResponse(
+      user,
+      userRoles,
+      sites,
+      userRoles.some((role) => role.code === ROLE_CODES.AGENT_INVENTAIRE)
+        ? ((await this.loadInventoryCounts(manager, [user.id])).get(user.id) ??
+          0)
+        : null,
+    );
+  }
+
+  /** Distinct assets each inventory agent has recorded. */
+  private async loadInventoryCounts(
+    manager: EntityManager,
+    userIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (userIds.length === 0) {
+      return counts;
+    }
+    const rows = await manager.query<{ id: string; n: number }[]>(
+      `SELECT utilisateur_id AS id, COUNT(DISTINCT bien_id)::int AS n
+         FROM inventaires
+        WHERE utilisateur_id = ANY($1::uuid[])
+        GROUP BY utilisateur_id`,
+      [userIds],
+    );
+    for (const row of rows) {
+      counts.set(row.id, row.n);
+    }
+    return counts;
   }
 }

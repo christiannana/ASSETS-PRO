@@ -56,7 +56,16 @@ class _SelectionSheet extends StatefulWidget {
 class _SelectionSheetState extends State<_SelectionSheet> {
   var _query = '';
 
-  bool get _searchable => widget.options.length > _searchThreshold;
+  bool get _coded => widget.options.any((option) => option.code != null);
+
+  bool get _searchable =>
+      widget.options.length > _searchThreshold ||
+      (_coded && widget.options.length > 4);
+
+  bool _matches(NamedRef option, String needle) {
+    final fields = [option.label, option.code ?? '', option.title ?? ''];
+    return fields.any((field) => field.toLowerCase().contains(needle));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +74,7 @@ class _SelectionSheetState extends State<_SelectionSheet> {
         ? widget.options
         : [
             for (final option in widget.options)
-              if (option.label.toLowerCase().contains(needle)) option,
+              if (_matches(option, needle)) option,
           ];
     final media = MediaQuery.of(context);
     return Padding(
@@ -81,12 +90,26 @@ class _SelectionSheetState extends State<_SelectionSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.title,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: AppColors.primary900,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        if (_coded)
+                          Text(
+                            _countCaption(widget.title, visible.length),
+                            style: const TextStyle(
+                              color: AppColors.inkMuted,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   IconButton(
@@ -105,8 +128,12 @@ class _SelectionSheetState extends State<_SelectionSheet> {
                   onChanged: (value) => setState(() => _query = value),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Rechercher',
-                    prefixIcon: const Icon(Icons.search),
+                    hintText: _coded ? 'Code ou nom' : 'Rechercher',
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.fieldIcon,
+                    ),
+                    prefixIconColor: AppColors.fieldIcon,
                     filled: true,
                     fillColor: AppColors.surfacePage,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -150,7 +177,7 @@ class _SelectionSheetState extends State<_SelectionSheet> {
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   itemCount: visible.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final option = visible[index];
                     return _OptionTile(
@@ -181,37 +208,127 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final code = option.code;
+    final name = option.title ?? option.label;
+    if (code == null) {
+      return Material(
+        color: selected ? AppColors.primary50 : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: Key('option-${option.id}'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).pop(option),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 12)],
+                  Expanded(
+                    child: Text(
+                      option.label,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        color: selected ? AppColors.primary800 : AppColors.ink,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    const Icon(
+                      Icons.check_circle,
+                      color: AppColors.primary500,
+                      size: 24,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
-      color: selected ? AppColors.primary50 : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      color: selected ? AppColors.secondary50 : AppColors.surfacePage,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? AppColors.secondary500 : AppColors.line,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
       child: InkWell(
         key: Key('option-${option.id}'),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => Navigator.of(context).pop(option),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: 68),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                if (leading != null) ...[leading!, const SizedBox(width: 12)],
-                Expanded(
-                  child: Text(
-                    option.label,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      color: selected ? AppColors.primary800 : AppColors.ink,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 72,
+                    maxWidth: 108,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.secondary500
+                          : AppColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: selected
+                            ? AppColors.secondary700
+                            : AppColors.secondary100,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      child: Text(
+                        code,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.primary900,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                if (selected)
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
                   const Icon(
                     Icons.check_circle,
-                    color: AppColors.primary500,
-                    size: 24,
+                    color: AppColors.secondary700,
+                    size: 22,
                   ),
+                ],
               ],
             ),
           ),
@@ -219,4 +336,14 @@ class _OptionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+String _countCaption(String title, int count) {
+  final lower = title.toLowerCase();
+  final noun = lower.contains('emplacement')
+      ? (count > 1 ? 'emplacements' : 'emplacement')
+      : lower.contains('zone')
+      ? (count > 1 ? 'zones' : 'zone')
+      : (count > 1 ? 'éléments' : 'élément');
+  return '$count $noun · touchez une ligne';
 }

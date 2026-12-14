@@ -27,6 +27,8 @@ export interface User {
   updatedAt: string;
   deletedAt: string | null;
   roles: RoleRef[];
+  /** `null` si l'utilisateur n'est pas agent d'inventaire. */
+  biensInventories?: number | null;
   /** Présent seulement dans le détail (`GET /users/:id`), pas dans la liste. */
   sites?: SiteRef[];
 }

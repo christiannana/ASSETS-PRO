@@ -99,7 +99,7 @@ class RequestErrorDialog extends StatelessWidget {
                   shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.all(Radius.circular(24)),
                   ),
-                  side: BorderSide(color: AppColors.primary200, width:  1),
+                  side: BorderSide(color: AppColors.primary200, width: 1),
                   backgroundColor: AppColors.primary50,
                 ),
                 onPressed: () => Navigator.of(context).pop(),

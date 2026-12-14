@@ -190,50 +190,50 @@
       <table>
         <thead>
           <tr>
-            <th>Code</th>
-            <th>Désignation</th>
-            <th>Catégorie</th>
-            <th>Lieu</th>
-            <th>Service</th>
-            <th>Créé par</th>
-            <th>Statut</th>
-            <th>État</th>
-            <th class="end">Valeur d’acquisition</th>
-            <th class="actions-col">Actions</th>
+            <th class="code-col"><span class="value">Code</span></th>
+            <th class="name-col"><span class="value">Désignation</span></th>
+            <th class="cat-col"><span class="value">Catégorie</span></th>
+            <th class="place-col"><span class="value">Lieu</span></th>
+            <th class="author-col"><span class="value">Créé par</span></th>
+            <th class="fit"><span class="value">Statut</span></th>
+            <th class="fit"><span class="value">État</span></th>
+            <th class="end amount"><span class="value">Valeur d’acquisition</span></th>
+            <th class="actions-col"><span class="value">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.id) {
             <tr (click)="open(row)">
-              <td>
-                <button class="code" type="button" (click)="open(row); $event.stopPropagation()">{{ row.codeBien }}</button>
+              <td class="code-col">
+                <button class="code" type="button" [attr.title]="row.codeBien" (click)="open(row); $event.stopPropagation()">{{ row.codeBien }}</button>
               </td>
-              <td class="name">{{ row.designation }}</td>
-              <td>{{ row.categorie.libelle }}</td>
-              <td [attr.title]="placeTitle(row)">{{ row.emplacement.site.nom }} › {{ row.emplacement.emplacement.nom }}</td>
-              <td>
-                @if (row.service) {
-                  {{ row.service.nom }}
-                } @else {
-                  <span class="muted">—</span>
-                }
+              <td class="name name-col">
+                <span class="value" [attr.title]="row.designation">{{ row.designation }}</span>
               </td>
-              <td>
+              <td class="cat-col">
+                <span class="value" [attr.title]="row.categorie.libelle">{{ row.categorie.libelle }}</span>
+              </td>
+              <td class="place-col">
+                <span class="value" [attr.title]="placeTitle(row)">{{ row.emplacement.site.nom }} › {{ row.emplacement.emplacement.nom }}</span>
+              </td>
+              <td class="author-col">
                 @if (row.createur; as person) {
-                  {{ person.prenom }} {{ person.nom }}
+                  <span class="value" [attr.title]="person.prenom + ' ' + person.nom">{{ person.prenom }} {{ person.nom }}</span>
                 } @else {
                   <span class="muted">—</span>
                 }
               </td>
-              <td>
+              <td class="fit">
                 @let state = status(row.statut);
-                <span class="tag" [attr.data-tone]="state.tone">{{ state.label }}</span>
+                <span class="tag" [attr.data-tone]="state.tone" [attr.title]="state.label">{{ state.label }}</span>
               </td>
-              <td>
+              <td class="fit">
                 @let shape = condition(row.etat);
-                <span class="tag" [attr.data-tone]="shape.tone">{{ shape.label }}</span>
+                <span class="tag" [attr.data-tone]="shape.tone" [attr.title]="shape.label">{{ shape.label }}</span>
               </td>
-              <td class="end">{{ row.valeurAcquisition | montant }} {{ row.devise }}</td>
+              <td class="end amount">
+                <span class="value">{{ row.valeurAcquisition | montant }} {{ row.devise }}</span>
+              </td>
               <td class="actions-col" (click)="$event.stopPropagation()">
                 <button
                   class="btn btn-icon"

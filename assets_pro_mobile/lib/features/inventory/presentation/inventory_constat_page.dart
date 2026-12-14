@@ -5,7 +5,9 @@ import '../../../core/api/api_models.dart';
 import '../../../core/app_scope.dart';
 import '../../../core/photos/asset_photo_compressor.dart';
 import '../../../core/photos/asset_photo_pipeline.dart';
+import '../../../core/settings/locked_place.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/confirm_operation_dialog.dart';
 import '../../../core/widgets/form/form_decoration.dart';
 import '../../../core/widgets/form/form_section.dart';
 import '../../../core/widgets/form/picker_field.dart';
@@ -14,9 +16,20 @@ import '../../../core/widgets/request_error_dialog.dart';
 import '../../assets/domain/asset_options.dart';
 
 class InventoryConstatPage extends StatefulWidget {
-  const InventoryConstatPage({required this.asset, super.key});
+  const InventoryConstatPage({
+    required this.asset,
+    this.inventoryId,
+    this.existingPhotoUrl,
+    this.initialComment,
+    super.key,
+  });
 
   final ScannedAsset asset;
+
+  /// Set when an existing constat is opened from the home list.
+  final String? inventoryId;
+  final String? existingPhotoUrl;
+  final String? initialComment;
 
   @override
   State<InventoryConstatPage> createState() => _InventoryConstatPageState();
@@ -41,6 +54,7 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
   var _preparingPhoto = false;
   var _saving = false;
   var _submitted = false;
+  var _fromLock = false;
   String? _error;
 
   /// Only the first missing level of site > zone > place is flagged.
@@ -56,12 +70,19 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
   }
 
   String? get _photoError =>
-      _submitted && _photoPath == null ? 'La photo est obligatoire.' : null;
+      _submitted &&
+          _photoPath == null &&
+          (widget.existingPhotoUrl ?? '').isEmpty
+      ? 'La photo est obligatoire.'
+      : null;
+
+  bool get _editing => widget.inventoryId != null;
 
   @override
   void initState() {
     super.initState();
-    _etat = widget.asset.etat;
+    _etat = canonicalCondition(widget.asset.etat);
+    _commentaire.text = widget.initialComment ?? '';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
@@ -75,11 +96,50 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
   }
 
   Future<void> _load() async {
+    final api = AppScope.of(context).api;
+    final asset = widget.asset;
     try {
-      final sites = await AppScope.of(context).api.sites();
+      final sites = await api.sites();
       if (!mounted) return;
+      final locked = _editing ? null : await LockedPlaceStore().read();
+      if (!mounted) return;
+      final siteId = _kept(locked?.siteId ?? asset.siteId);
+      var zones = const <NamedRef>[];
+      var places = const <NamedRef>[];
+      String? zoneId;
+      String? placeId;
+      if (siteId != null) {
+        zones = await api.zones(siteId);
+        if (!mounted) return;
+        zoneId = _kept(
+          locked != null && locked.siteId == siteId
+              ? locked.zoneId
+              : asset.zoneId,
+        );
+        if (zoneId != null) {
+          places = await api.places(zoneId);
+          if (!mounted) return;
+          placeId = _kept(
+            locked != null && locked.zoneId == zoneId
+                ? locked.emplacementId
+                : asset.emplacementId,
+          );
+        }
+      }
+      final usingLock = locked != null && placeId == locked.emplacementId;
+      final siteLabel = usingLock ? locked.siteLabel : asset.siteLabel;
+      final zoneLabel = usingLock ? locked.zoneLabel : asset.zoneLabel;
+      final placeLabel = usingLock
+          ? locked.emplacementLabel
+          : asset.emplacementLabel;
       setState(() {
-        _sites = sites;
+        _sites = _withCurrent(sites, siteId, siteLabel);
+        _zones = _withCurrent(zones, zoneId, zoneLabel);
+        _places = _withCurrent(places, placeId, placeLabel);
+        _siteId = siteId;
+        _zoneId = zoneId;
+        _emplacementId = placeId;
+        _fromLock = usingLock;
         _loading = false;
       });
     } catch (error) {
@@ -91,6 +151,21 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
       });
       await presentRequestError(context, failure);
     }
+  }
+
+  String? _kept(String? id) {
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
+
+  List<NamedRef> _withCurrent(
+    List<NamedRef> options,
+    String? id,
+    String? label,
+  ) {
+    if (id == null || options.any((option) => option.id == id)) return options;
+    if (label == null || label.isEmpty) return options;
+    return [NamedRef(id: id, label: label), ...options];
   }
 
   Future<void> _onSite(String? id) async {
@@ -197,7 +272,8 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
 
   Future<void> _save() async {
     setState(() => _submitted = true);
-    if (_emplacementId == null || _photoPath == null) {
+    if (_emplacementId == null ||
+        (_photoPath == null && (widget.existingPhotoUrl ?? '').isEmpty)) {
       setState(
         () => _error = 'Complétez les champs signalés en rouge pour continuer.',
       );
@@ -210,18 +286,38 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
       }
       return;
     }
+    final asset = widget.asset;
+    final confirmed = await confirmOperation(
+      context,
+      title: _editing
+          ? 'Enregistrer les modifications ?'
+          : 'Enregistrer ce constat ?',
+      detail: '${asset.designation}\n${asset.codeBien}',
+    );
+    if (!confirmed || !mounted) return;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await AppScope.of(context).api.createInventory(
-        bienId: widget.asset.id,
-        etat: _etat,
-        emplacementId: _emplacementId!,
-        commentaire: _commentaire.text.trim(),
-        photoPath: _photoPath!,
-      );
+      final inventoryId = widget.inventoryId;
+      if (inventoryId != null) {
+        await AppScope.of(context).api.updateInventory(
+          id: inventoryId,
+          etat: _etat,
+          emplacementId: _emplacementId!,
+          commentaire: _commentaire.text.trim(),
+          photoPath: _photoPath,
+        );
+      } else {
+        await AppScope.of(context).api.createInventory(
+          bienId: widget.asset.id,
+          etat: _etat,
+          emplacementId: _emplacementId!,
+          commentaire: _commentaire.text.trim(),
+          photoPath: _photoPath!,
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -240,7 +336,9 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
     final asset = widget.asset;
     return Scaffold(
       backgroundColor: AppColors.surfacePage,
-      appBar: AppBar(title: const Text('Inventorier')),
+      appBar: AppBar(
+        title: Text(_editing ? 'Modifier le constat' : 'Inventorier'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -255,7 +353,6 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
                   const SizedBox(height: 16),
                 ],
                 FormSectionCard(
-                  icon: Icons.fact_check_outlined,
                   title: 'Constat',
                   subtitle: 'État du bien observé sur place.',
                   children: [
@@ -284,9 +381,10 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
                 ),
                 const SizedBox(height: 16),
                 FormSectionCard(
-                  icon: Icons.place_outlined,
                   title: 'Emplacement constaté',
-                  subtitle: 'Où se trouve le bien en ce moment.',
+                  subtitle: _fromLock
+                      ? 'Repris de vos paramètres. Modifiez-le pour ce constat seulement.'
+                      : 'Repris du bien. Modifiez-le si l’emplacement a changé.',
                   children: [
                     PickerField(
                       key: const Key('field-site'),
@@ -333,6 +431,7 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
                 const SizedBox(height: 16),
                 PhotoCaptureField(
                   path: _photoPath,
+                  networkUrl: widget.existingPhotoUrl,
                   busy: _preparingPhoto,
                   errorText: _photoError,
                   onCapture: _takePhoto,
@@ -346,7 +445,9 @@ class _InventoryConstatPageState extends State<InventoryConstatPage> {
               buttonKey: const Key('save-inventory'),
               busy: _saving,
               icon: Icons.task_alt,
-              label: _saving ? 'Enregistrement…' : 'Enregistrer le constat',
+              label: _saving
+                  ? 'Enregistrement…'
+                  : (_editing ? 'Enregistrer' : 'Enregistrer le constat'),
               onPressed: _saving || _preparingPhoto ? null : _save,
             ),
     );

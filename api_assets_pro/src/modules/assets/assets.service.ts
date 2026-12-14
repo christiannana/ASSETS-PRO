@@ -10,7 +10,6 @@ import {
   resolveDepreciation,
 } from '../../common/assets/asset-rules';
 import { validateSpecificAttributes } from '../../common/assets/attributes';
-import { assetSequenceKey, formatAssetCode } from '../../common/assets/codes';
 import { parentChainContains } from '../../common/assets/parent-cycle';
 import {
   compareMoney,
@@ -30,7 +29,6 @@ import { AssetNature } from '../asset-families/enums/asset-nature.enum';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/enums/audit-action.enum';
 import { BarcodesService } from '../barcodes/barcodes.service';
-import { nextSequenceValue } from '../../common/sequences/next-sequence';
 import {
   DOCUMENT_LINKS,
   DocumentsService,
@@ -79,11 +77,7 @@ export class AssetsService {
     let id: string;
     try {
       id = await this.dataSource.transaction(async (manager) => {
-        const place = await this.requirePlace(
-          manager,
-          dto.emplacementId,
-          scope,
-        );
+        await this.requirePlace(manager, dto.emplacementId, scope);
         const category = await this.requireCategory(manager, dto.categorieId);
         const statut = dto.statut ?? AssetStatus.EN_STOCK;
         if (!creationStatusAllowed(statut)) {
@@ -120,17 +114,8 @@ export class AssetsService {
           dto.numeroSerie ?? null,
           null,
         );
-        const year = Number(dto.dateAcquisition.slice(0, 4));
-        const sequence = await this.nextSequence(
-          manager,
-          assetSequenceKey(category.prefixe, place.siteCode, year),
-        );
-        const codeBien = formatAssetCode(
-          category.prefixe,
-          place.siteCode,
-          year,
-          sequence,
-        );
+        const codeBien = dto.codeBien;
+        await this.assertCodeAvailable(manager, codeBien);
         const depreciation = resolveDepreciation(category, {
           mode: dto.modeAmortissement,
           duree: dto.dureeAmortissementMois,
@@ -245,6 +230,8 @@ export class AssetsService {
       `/* biens-liste */
        SELECT b.id, b.code_bien AS "codeBien", b.designation, b.statut, b.etat,
               b.valeur_acquisition AS "valeurAcquisition", b.devise,
+              b.date_acquisition AS "dateAcquisition", b.version,
+              b.url_photo AS "urlPhoto",
               b.created_at AS "createdAt",
               cr.id AS "createurId", cr.prenom AS "createurPrenom", cr.nom AS "createurNom",
               c.id AS "categorieId", c.libelle AS "categorieLibelle",
@@ -317,6 +304,10 @@ export class AssetsService {
       const before = this.snapshot(current);
       const next = { ...current };
       if (dto.designation !== undefined) next.designation = dto.designation;
+      if (dto.categorieId !== undefined) {
+        await this.requireCategory(manager, dto.categorieId);
+        next.categorieId = dto.categorieId;
+      }
       if (dto.description !== undefined) next.description = dto.description;
       if (dto.urlPhoto !== undefined) next.urlPhoto = dto.urlPhoto;
       if (dto.etat !== undefined) next.etat = dto.etat;
@@ -413,6 +404,44 @@ export class AssetsService {
         after: this.snapshot(saved),
       });
     });
+    return this.findOne(id, actor);
+  }
+
+  async replacePhoto(
+    id: string,
+    buffer: Buffer,
+    actor: AuthenticatedUser,
+    publicOrigin?: string,
+  ) {
+    const stored = await this.photos.upload(id, buffer, publicOrigin);
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const current = await this.visibleEntity(manager, id, actor);
+        if (isTerminalStatus(current.statut)) {
+          throw conflict(
+            'BIEN_SORTI',
+            'Un bien sorti ne peut plus être modifié.',
+          );
+        }
+        const before = this.snapshot(current);
+        await manager.query(
+          `UPDATE biens_immos
+           SET url_photo = $2, version = version + 1, updated_at = now(), updated_by = $3
+           WHERE id = $1 AND deleted_at IS NULL`,
+          [id, stored.url, actor.userId],
+        );
+        const saved = await manager.findOneByOrFail(Asset, { id });
+        await this.audit.record(manager, {
+          bienId: id,
+          action: AuditAction.MODIFICATION,
+          before,
+          after: this.snapshot(saved),
+        });
+      });
+    } catch (error) {
+      await this.discardUploaded(stored.path);
+      throw error;
+    }
     return this.findOne(id, actor);
   }
 
@@ -940,8 +969,8 @@ export class AssetsService {
     emplacementId: string,
     scope: SiteScope,
   ) {
-    const [place] = await manager.query<{ siteId: string; siteCode: string }[]>(
-      `SELECT s.id AS "siteId", s.code AS "siteCode"
+    const [place] = await manager.query<{ siteId: string }[]>(
+      `SELECT s.id AS "siteId"
        FROM emplacements e
        INNER JOIN zones z ON z.id = e.zone_id AND z.deleted_at IS NULL
        INNER JOIN sites s ON s.id = z.site_id AND s.deleted_at IS NULL
@@ -958,14 +987,13 @@ export class AssetsService {
     const [category] = await manager.query<
       {
         nature: AssetNature;
-        prefixe: string;
         amortissable: boolean;
         mode: DepreciationMethod;
         duree: number | null;
         taux: string | null;
       }[]
     >(
-      `SELECT f.nature, c.prefixe_code AS prefixe, c.amortissable,
+      `SELECT f.nature, c.amortissable,
               c.mode_amortissement_defaut AS mode,
               c.duree_amortissement_defaut_mois AS duree,
               c.taux_defaut AS taux
@@ -980,11 +1008,22 @@ export class AssetsService {
     return category;
   }
 
-  private async nextSequence(
+  private async assertCodeAvailable(
     manager: EntityManager,
-    key: string,
-  ): Promise<number> {
-    return nextSequenceValue(manager, key);
+    codeBien: string,
+  ): Promise<void> {
+    const [row] = await manager.query<{ id: string }[]>(
+      `SELECT id FROM biens_immos
+       WHERE deleted_at IS NULL AND lower(code_bien) = lower($1)
+       LIMIT 1`,
+      [codeBien],
+    );
+    if (row) {
+      throw conflict(
+        'CODE_BIEN_DEJA_UTILISE',
+        'Ce code de bien est déjà utilisé.',
+      );
+    }
   }
 
   private async assertSerial(
@@ -1495,6 +1534,9 @@ function toListItem(row: Record<string, unknown>) {
     etat: row.etat,
     valeurAcquisition: moneyToNumber(scalarText(row.valeurAcquisition)),
     devise: row.devise,
+    dateAcquisition: row.dateAcquisition,
+    version: row.version,
+    urlPhoto: row.urlPhoto,
     createdAt: row.createdAt,
     codeBarreActif: row.codeBarre
       ? { valeur: row.codeBarre, type: row.codeBarreType }

@@ -14,6 +14,7 @@ async function workbookBuffer(
 
 function minimalRow(index: number): (string | number | Date)[] {
   const values: (string | number | Date)[] = HEADERS.map(() => '');
+  values[HEADERS.indexOf('code_bien')] = `KHB-${index}`;
   values[HEADERS.indexOf('designation')] = `Bien ${index}`;
   values[HEADERS.indexOf('categorie')] = 'INFO';
   values[HEADERS.indexOf('site')] = 'SIEGE';
@@ -90,13 +91,13 @@ describe('readBiensFile', () => {
     });
   });
 
-  it('refuse une colonne inconnue (dont code_bien) en citant le modèle', async () => {
+  it('refuse une colonne inconnue en citant le modèle', async () => {
     const buffer = await workbookBuffer((workbook) => {
       const sheet = workbook.addWorksheet('Biens');
-      sheet.addRow([...HEADERS, 'code_bien']);
+      sheet.addRow([...HEADERS, 'quantite']);
       sheet.addRow(minimalRow(1));
     });
-    await expectFailure(buffer, 'COLONNES_INCONNUES', /code_bien/);
+    await expectFailure(buffer, 'COLONNES_INCONNUES', /quantite/);
   });
 
   it('refuse un fichier auquel il manque des colonnes obligatoires', async () => {

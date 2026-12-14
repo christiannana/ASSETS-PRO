@@ -57,21 +57,23 @@ describe('Biens — règles, codes-barres, documents et audit (e2e)', () => {
     await harness.app.close();
   });
 
-  it('produit 20 codes distincts et contigus en création concurrente', async () => {
+  it('enregistre le code saisi, y compris pour 20 créations simultanées', async () => {
     const responses = await Promise.all(
       Array.from({ length: 20 }, (_, index) =>
         createAsset({
           designation: `Concurrent ${index}`,
+          codeBien: `CONC-${graph.prefix}-${index}`,
           numeroSerie: `CONC-${graph.prefix}-${index}`,
           marque: 'ACME',
         }),
       ),
     );
-    const numbers = responses
-      .map((body) => Number(String(body.codeBien).split('-').pop()))
-      .sort((left, right) => left - right);
-    expect(new Set(numbers).size).toBe(20);
-    expect(numbers[19] - numbers[0]).toBe(19);
+    expect(responses.map((body) => body.codeBien).sort()).toEqual(
+      Array.from(
+        { length: 20 },
+        (_, index) => `CONC-${graph.prefix}-${index}`,
+      ).sort(),
+    );
   });
 
   it('refuse un numéro de série déjà utilisé et un verrou périmé', async () => {
@@ -92,6 +94,19 @@ describe('Biens — règles, codes-barres, documents et audit (e2e)', () => {
       .expect(409);
     expect(duplicate.body.details.code).toBe('NUMERO_SERIE_DEJA_UTILISE');
     expect(duplicate.body.details.codeBien).toBe(first.codeBien);
+
+    const sameCode = await http(adminToken)
+      .post(`${API}/biens`)
+      .send(
+        assetBody({
+          codeBien: first.codeBien.toLowerCase(),
+          numeroSerie: `AUTRE-${graph.prefix}`,
+          marque: 'AUTRE',
+          designation: 'Même code',
+        }),
+      )
+      .expect(409);
+    expect(sameCode.body.details.code).toBe('CODE_BIEN_DEJA_UTILISE');
 
     const stale = await http(adminToken)
       .patch(`${API}/biens/${first.id}`)
@@ -484,40 +499,36 @@ describe('Biens — règles, codes-barres, documents et audit (e2e)', () => {
       numeroSerie: `SUP-${graph.prefix}`,
       genererCodeBarre: false,
     });
-    const current = Number(String(holder.codeBien).split('-').pop());
-    const width = String(holder.codeBien).split('-').pop()?.length ?? 5;
-    const nextCode = holder.codeBien.replace(
-      /\d+$/,
-      String(current + 1).padStart(width, '0'),
-    );
+    const taken = `COL-${graph.prefix}`;
     await harness.dataSource.query(
       `INSERT INTO codes_barres (bien_id, valeur, type, actif, genere_le, created_at, updated_at)
        VALUES ($1, $2, 'CODE128', true, now(), now(), now())`,
-      [holder.id, nextCode],
+      [holder.id, taken],
     );
     await http(adminToken)
       .post(`${API}/biens`)
       .send(
         assetBody({
           designation: 'Collision code-barres',
+          codeBien: taken,
           numeroSerie: `COL-${graph.prefix}`,
         }),
       )
       .expect(409);
     const [missing] = await harness.dataSource.query<{ n: number }[]>(
       `SELECT count(*)::int AS n FROM biens_immos WHERE code_bien = $1`,
-      [nextCode],
+      [taken],
     );
     const [journal] = await harness.dataSource.query<{ n: number }[]>(
       `SELECT count(*)::int AS n FROM journal_audit_biens
        WHERE nouvelles_valeurs->>'codeBien' = $1`,
-      [nextCode],
+      [taken],
     );
     expect(missing?.n).toBe(0);
     expect(journal?.n).toBe(0);
     await harness.dataSource.query(
       `DELETE FROM codes_barres WHERE valeur = $1`,
-      [nextCode],
+      [taken],
     );
   });
 
@@ -601,6 +612,7 @@ describe('Biens — règles, codes-barres, documents et audit (e2e)', () => {
 
   function assetBody(extra: Record<string, unknown>) {
     return {
+      codeBien: `OP-${graph.prefix}-${randomBytes(3).toString('hex').toUpperCase()}`,
       designation: 'Bien',
       categorieId: graph.categoryId,
       emplacementId: graph.placeId,

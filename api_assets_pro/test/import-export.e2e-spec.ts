@@ -428,9 +428,7 @@ describe('Import / export Excel (e2e)', () => {
       dureeAmortissementMois: 36,
       numeroFacture: 'FAC-1',
     });
-    expect(first?.codeBien).toMatch(
-      new RegExp(`^${categoryCode}-${areaA.siteCode}-2024-\\d{5,}$`),
-    );
+    expect(first?.codeBien).toBe(rows[0].code_bien);
     const degressive = stored.find(
       (asset) => asset.modeAmortissement === 'DEGRESSIF',
     );
@@ -438,22 +436,13 @@ describe('Import / export Excel (e2e)', () => {
     const flat = stored.find(
       (asset) => asset.modeAmortissement === 'NON_AMORTISSABLE',
     );
-    expect(flat?.codeBien.startsWith(`${noDepreciationCategoryCode}-`)).toBe(
-      true,
-    );
-    const other = stored.find((asset) =>
-      asset.codeBien.includes(`-${areaB.siteCode}-`),
-    );
-    expect(other).toBeDefined();
+    expect(flat?.codeBien).toBe(rows[2].code_bien);
+    const other = stored.find((asset) => asset.codeBien === rows[3].code_bien);
+    expect(other?.codeBien).toBe(rows[3].code_bien);
 
-    const sameKey = stored
-      .filter((asset) =>
-        asset.codeBien.startsWith(`${categoryCode}-${areaA.siteCode}-2024-`),
-      )
-      .map((asset) => Number(asset.codeBien.split('-').pop()))
-      .sort((a, b) => a - b);
-    expect(sameKey).toHaveLength(2);
-    expect(sameKey[1]).toBe(sameKey[0] + 1);
+    expect(stored.map((asset) => asset.codeBien).sort()).toEqual(
+      rows.map((item) => item.code_bien).sort(),
+    );
 
     const audits = await harness.dataSource.query<
       { action: string; reference_externe: string; apres: string }[]
@@ -542,6 +531,8 @@ describe('Import / export Excel (e2e)', () => {
     });
     expect(again.rapportErreurs.map((error) => error.colonne).sort()).toEqual([
       'categorie',
+      'code_bien',
+      'code_bien',
       'numero_serie',
       'numero_serie',
     ]);
@@ -550,10 +541,9 @@ describe('Import / export Excel (e2e)', () => {
 
   it('applique le périmètre de sites de l’utilisateur', async () => {
     const before = await countImported();
-    const file = await biensFile([
-      row(),
-      row({ site: areaB.siteCode, ...placeOf(areaB) }),
-    ]);
+    const kept = row();
+    const outsideRow = row({ site: areaB.siteCode, ...placeOf(areaB) });
+    const file = await biensFile([kept, outsideRow]);
     const job = await runImport(limited, file, {
       mode: 'EXECUTION',
       partiel: 'true',
@@ -566,7 +556,7 @@ describe('Import / export Excel (e2e)', () => {
     });
     expect((await countImported()).assets).toBe(before.assets + 1);
     const stored = await importedAssets(job.id);
-    expect(stored[0].codeBien).toContain(`-${areaA.siteCode}-`);
+    expect(stored[0].codeBien).toBe(kept.code_bien);
 
     const outside = await runImport(outsider, await biensFile([row()]), {
       mode: 'SIMULATION',
@@ -574,7 +564,7 @@ describe('Import / export Excel (e2e)', () => {
     expect(outside).toMatchObject({ statut: 'ECHEC', lignesErreur: 1 });
   });
 
-  it('réserve des codes distincts pour deux imports simultanés', async () => {
+  it('accepte des codes distincts pour deux imports simultanés', async () => {
     const files = await Promise.all(
       [0, 1].map(() => biensFile(Array.from({ length: 30 }, () => row()))),
     );
@@ -590,10 +580,6 @@ describe('Import / export Excel (e2e)', () => {
       .map((asset) => asset.codeBien);
     expect(codes).toHaveLength(60);
     expect(new Set(codes).size).toBe(60);
-    const sequences = codes
-      .map((code) => Number(code.split('-').pop()))
-      .sort((a, b) => a - b);
-    expect(sequences[59] - sequences[0]).toBe(59);
   });
 
   // ------------------------------------------------------------ export des biens
@@ -864,6 +850,7 @@ describe('Import / export Excel (e2e)', () => {
   function row(overrides: Cells = {}): Cells {
     serial += 1;
     return {
+      code_bien: `IMP-${suffix}-${serial}`,
       designation: `Import ${suffix} ${serial}`,
       categorie: categoryCode,
       site: areaA.siteCode,

@@ -157,7 +157,47 @@
 }
 
 .brand-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
   animation: rise 0.7s 0.2s ease-out both;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 540px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marks li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.marks li.on-dark {
+  background: #0b0d10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.marks img {
+  display: block;
+  width: auto;
+  height: 36px;
+}
+
+.marks li.on-dark img {
+  height: 48px;
 }
 
 .partner {
@@ -537,6 +577,8 @@ a.quiet:hover {
   .stage {
     display: flex;
     flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .scene {
@@ -623,8 +665,22 @@ a.quiet:hover {
     z-index: 1;
     order: 4;
     display: flex;
+    align-items: center;
     justify-content: center;
     padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .marks {
+    justify-content: center;
+    max-width: 100%;
+  }
+
+  .marks img {
+    height: 28px;
+  }
+
+  .marks li.on-dark img {
+    height: 40px;
   }
 
   .partner img {

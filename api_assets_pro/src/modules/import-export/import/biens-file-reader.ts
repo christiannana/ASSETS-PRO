@@ -57,7 +57,7 @@ function headerMap(cells: Map<number, RawCell>): Map<number, string> {
   if (unknown.length > 0) {
     throw new ImportFileError(
       'COLONNES_INCONNUES',
-      `Colonnes non reconnues : ${unknown.slice(0, MAX_LISTED_HEADERS).join(', ')}. Utilisez le modèle fourni (le code du bien est généré automatiquement et ne s’importe pas).`,
+      `Colonnes non reconnues : ${unknown.slice(0, MAX_LISTED_HEADERS).join(', ')}. Utilisez le modèle fourni.`,
     );
   }
   if (duplicated.length > 0) {

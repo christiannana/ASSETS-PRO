@@ -29,7 +29,7 @@ import { Icon } from './icon';
         <ng-content />
       </div>
       <footer>
-        <button class="btn btn-danger" type="button" [disabled]="saving()" (click)="cancel.emit()">
+        <button class="btn btn-quiet" type="button" [disabled]="saving()" (click)="cancel.emit()">
           {{ readonly() ? 'Fermer' : 'Annuler' }}
         </button>
         @if (!readonly()) {
@@ -42,41 +42,53 @@ import { Icon } from './icon';
   `,
   styles: `
     :host {
-      display: block;
-      height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      max-height: calc(100vh - 16px);
     }
     .frame {
       display: flex;
+      flex: 1;
       flex-direction: column;
-      height: 100%;
+      min-height: 0;
     }
     header {
       display: flex;
+      flex: none;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 8px 8px 20px;
-      border-bottom: 1px solid #e4eaf1;
+      gap: 8px;
+      height: 46px;
+      padding: 0 8px 0 18px;
+      background: linear-gradient(90deg, #1f4366 0%, #2d5a82 100%);
+      color: #fff;
     }
     h2 {
       margin: 0;
-      font-size: 16px;
+      overflow: hidden;
+      font-size: 14px;
       font-weight: 600;
+      letter-spacing: 0.01em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .body {
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       min-height: 0;
-      padding: 16px 20px;
+      padding: 16px 18px;
       overflow: auto;
     }
     .error {
       padding: 8px 12px;
-      border-radius: 6px;
+      border: 1px solid #f1c3cc;
+      border-radius: 8px;
       background: #fbe6ea;
       color: #a52640;
-      font-size: 13px;
+      font-size: 12px;
     }
     .error p {
       margin: 0;
@@ -86,11 +98,12 @@ import { Icon } from './icon';
     }
     footer {
       display: flex;
+      flex: none;
       justify-content: flex-end;
       gap: 8px;
-      padding: 12px 20px;
+      padding: 10px 18px;
       border-top: 1px solid #e4eaf1;
-      background: #fff;
+      background: #f7f9fc;
     }
     .icon,
     .btn {
@@ -99,19 +112,27 @@ import { Icon } from './icon';
       justify-content: center;
       border-radius: 8px;
       font: inherit;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
     }
     .icon {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border: 0;
       background: transparent;
-      color: #1b2430;
+      color: #fff;
+    }
+    .icon:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .icon:focus-visible,
+    .btn:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 1px;
     }
     .btn {
       height: 32px;
-      padding: 0 12px;
+      padding: 0 16px;
       border: 1px solid transparent;
       font-size: 13px;
     }
@@ -119,15 +140,32 @@ import { Icon } from './icon';
       opacity: 0.55;
       cursor: default;
     }
+    .btn-quiet {
+      border-color: #cfd9e4;
+      background: #fff;
+      color: #1b2430;
+    }
+    .btn-quiet:hover:not(:disabled) {
+      background: #eef2f6;
+    }
+    .btn-quiet:focus-visible {
+      outline-color: #2d5a82;
+    }
     .btn-primary {
-      border-color: #0f6cbd;
-      background: #0f6cbd;
+      border-color: #2d5a82;
+      background: #2d5a82;
       color: #fff;
     }
-    .btn-danger {
-      border-color: #c4314b;
-      background: #c4314b;
-      color: #fff;
+    .btn-primary:hover:not(:disabled) {
+      background: #1f4366;
+    }
+    .btn-primary:focus-visible {
+      outline-color: #2d5a82;
+    }
+    @media (max-width: 520px) {
+      .body {
+        padding: 14px;
+      }
     }
   `,
 })

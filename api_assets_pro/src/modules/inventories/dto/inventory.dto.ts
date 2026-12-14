@@ -44,6 +44,20 @@ export class CreateInventoryDto {
   commentaire?: string | null;
 }
 
+export class UpdateInventoryDto {
+  @IsEnum(AssetCondition, { message: "L'état constaté est invalide." })
+  etatConstate!: AssetCondition;
+
+  @IsUUID()
+  emplacementConstateId!: string;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString()
+  @MaxLength(2000)
+  commentaire?: string | null;
+}
+
 export class InventoryBatchDto {
   @IsArray()
   @ArrayMinSize(1)

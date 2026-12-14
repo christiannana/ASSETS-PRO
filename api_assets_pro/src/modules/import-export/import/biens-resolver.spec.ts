@@ -16,6 +16,7 @@ function row(
   return {
     ligne,
     designation: `Bien ${ligne}`,
+    codeBien: `BIEN-${ligne}`,
     categorie: 'INFO',
     site: 'SIEGE',
     zone: 'ETAGE-1',
@@ -79,6 +80,7 @@ function references(extra: Partial<ImportReferences> = {}): ImportReferences {
     centresCout: new Map([['cc-100', 'cc-1']]),
     fournisseurs: new Map([['four-001', 'four-1']]),
     existingSerials: new Set(),
+    existingCodes: new Set(),
     defaultCurrency: 'XAF',
     ...extra,
   };
@@ -103,9 +105,6 @@ describe('resolveBiensRows', () => {
     expect(resolved).toHaveLength(1);
     expect(resolved[0]).toMatchObject({
       categorieId: 'cat-info',
-      prefixe: 'INF',
-      siteCode: 'SIEGE',
-      year: 2025,
       emplacementId: 'place-1',
       serviceId: 'service-dsi',
       centreCoutId: 'cc-1',
@@ -224,5 +223,22 @@ describe('resolveBiensRows', () => {
     );
     expect(resolved.map((item) => item.row.ligne)).toEqual([3]);
     expect(errors.map((error) => error.ligne)).toEqual([2]);
+  });
+
+  it('refuse un code déjà utilisé ou répété dans le fichier, sans tenir compte de la casse', () => {
+    const { resolved, errors } = resolveBiensRows(
+      [
+        row(2, { codeBien: 'KHB-BAT-0001' }),
+        row(3, { codeBien: 'khb-bat-0001' }),
+        row(4, { codeBien: 'KHB-BAT-0002' }),
+      ],
+      references({ existingCodes: new Set(['khb-bat-0002']) }),
+    );
+    expect(resolved.map((item) => item.row.ligne)).toEqual([2]);
+    expect(errors.map((error) => error.ligne).sort()).toEqual([3, 4]);
+    expect(errors.every((error) => error.colonne === 'code_bien')).toBe(true);
+    expect(errors.find((error) => error.ligne === 3)?.message).toContain(
+      'ligne 2',
+    );
   });
 });

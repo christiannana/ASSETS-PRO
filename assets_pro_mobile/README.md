@@ -2,7 +2,7 @@
 
 Application Flutter d'inventaire du patrimoine. La couleur principale est le bleu acier `#2C517E`, la couleur secondaire le jaune or `#F9B322`. Elle appelle l'API (`POST /auth/login`, biens, inventaires).
 
-L'adresse par défaut est `http://10.194.54.177:3000/api/v1`, l'adresse Wi-Fi de la machine de développement.
+L'adresse par défaut est `http://192.168.68.177:3000/api/v1`, l'adresse Wi-Fi de la machine de développement.
 
 ## Lancer
 

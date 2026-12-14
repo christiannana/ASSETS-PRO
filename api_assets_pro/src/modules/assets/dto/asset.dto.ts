@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -14,6 +15,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  ASSET_CODE_MESSAGE,
+  ASSET_CODE_PATTERN,
+  normalizeAssetCode,
+} from '../../../common/assets/codes';
 import { DepreciationMethod } from '../../../common/enums/depreciation-method.enum';
 import { PaginationQueryDto } from '../../../common/pagination/pagination-query.dto';
 import { ToBoolean, TrimToNull } from '../../../common/validation/transformers';
@@ -109,6 +115,15 @@ export class AssetsQueryDto extends PaginationQueryDto {
 }
 
 export class CreateAssetDto {
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? normalizeAssetCode(value) : value,
+  )
+  @IsString()
+  @IsNotEmpty({ message: 'Le code du bien est requis.' })
+  @MaxLength(40)
+  @Matches(ASSET_CODE_PATTERN, { message: ASSET_CODE_MESSAGE })
+  codeBien!: string;
+
   @IsString()
   @MaxLength(255)
   designation!: string;
@@ -258,6 +273,10 @@ export class UpdateAssetDto {
     message: 'L’URL de la photo doit commencer par http:// ou https://.',
   })
   urlPhoto?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  categorieId?: string;
 
   @IsOptional()
   @IsEnum(AssetCondition)

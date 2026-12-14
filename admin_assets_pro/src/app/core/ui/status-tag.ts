@@ -8,15 +8,31 @@ import { Tone } from './labels';
   template: `<mat-chip [class]="'tone-' + tone()" disableRipple><span>{{ label() }}</span></mat-chip>`,
   styles: `
     :host {
-      display: inline-flex;
+      display: block;
+      max-width: 100%;
+      min-width: 0;
     }
     mat-chip {
-      --mat-chip-container-height: 22px;
+      --mat-chip-container-height: auto;
       --mat-chip-label-text-size: 12px;
       --mat-chip-label-text-weight: 600;
       --mat-chip-outline-width: 0;
       --mat-chip-with-avatar-avatar-size: 0;
+      max-width: 100%;
+      height: auto;
       pointer-events: none;
+    }
+    span {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-height: 1.3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :host ::ng-deep .mat-mdc-chip-action-label {
+      white-space: normal;
     }
     .tone-primary {
       --mat-chip-elevated-container-color: #e8f3fc;

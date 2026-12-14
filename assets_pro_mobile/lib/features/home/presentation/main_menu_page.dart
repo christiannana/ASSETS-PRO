@@ -11,7 +11,11 @@ import '../../../core/widgets/request_error_dialog.dart';
 import '../../assets/presentation/asset_create_page.dart';
 import '../../inventory/domain/formats.dart';
 import '../../inventory/presentation/inventory_constat_page.dart';
+import '../../account/presentation/account_page.dart';
+import '../../settings/presentation/settings_page.dart';
 import 'notifications_page.dart';
+
+const _maxHomeEntries = 20;
 
 class MainMenuPage extends StatefulWidget {
   const MainMenuPage({super.key});
@@ -185,6 +189,37 @@ class _MainMenuPageState extends State<MainMenuPage> {
     }
   }
 
+  Future<void> _openEntry(HomeEntry entry) async {
+    final Widget page;
+    if (entry.kind == 'Inventorié') {
+      final bienId = entry.bienId;
+      if (bienId == null) return;
+      page = InventoryConstatPage(
+        inventoryId: entry.id,
+        existingPhotoUrl: entry.photoUrl,
+        initialComment: entry.commentaire,
+        asset: ScannedAsset(
+          id: bienId,
+          codeBien: entry.subtitle,
+          designation: entry.title,
+          etat: entry.etat ?? 'BON',
+          siteId: entry.siteId,
+          siteLabel: entry.siteLabel,
+          zoneId: entry.zoneId,
+          zoneLabel: entry.zoneLabel,
+          emplacementId: entry.emplacementId,
+          emplacementLabel: entry.emplacementLabel,
+        ),
+      );
+    } else {
+      page = AssetCreatePage(editing: entry);
+    }
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => page));
+    if (saved == true && mounted) _load();
+  }
+
   void _openAlerts(BuildContext pageContext, List<HomeEntry> alerts) {
     Navigator.of(pageContext).push(
       MaterialPageRoute<void>(
@@ -199,17 +234,20 @@ class _MainMenuPageState extends State<MainMenuPage> {
     if (name == null) {
       return const ColoredBox(color: AppColors.surfacePage);
     }
+    final shown = _entries.length > _maxHomeEntries
+        ? _entries.sublist(0, _maxHomeEntries)
+        : _entries;
     final today = DateTime.now();
-    final todayCount = _entries.where((entry) {
+    final todayCount = shown.where((entry) {
       final at = entry.at.toLocal();
       return at.year == today.year &&
           at.month == today.month &&
           at.day == today.day;
     }).length;
-    final inService = _entries
+    final inService = shown
         .where((entry) => entry.kind == 'Créé' && !entry.review)
         .length;
-    final alerts = _entries.where((entry) => entry.review).toList();
+    final alerts = shown.where((entry) => entry.review).toList();
 
     return Scaffold(
       backgroundColor: AppColors.surfacePage,
@@ -221,7 +259,17 @@ class _MainMenuPageState extends State<MainMenuPage> {
           alertCount: alerts.length,
           onAlerts: () => _openAlerts(context, alerts),
           onMore: (value) {
-            if (value == 'logout') _confirmSignOut(context);
+            if (value == 'settings') {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+              );
+            } else if (value == 'account') {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AccountPage()),
+              );
+            } else if (value == 'logout') {
+              _confirmSignOut(context);
+            }
           },
         ),
         bottom: const PreferredSize(
@@ -242,45 +290,81 @@ class _MainMenuPageState extends State<MainMenuPage> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
-              child: ListView(
+              child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                children: [
-                  Text(
-                    'Bonjour, $name',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Vos biens créés et vos constats d’inventaire.',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  _StatsCard(
-                    total: _entries.length,
-                    today: todayCount,
-                    enService: inService,
-                    aRevoir: alerts.length,
-                  ),
-                  const SizedBox(height: 20),
-                  _ListHeader(count: _entries.length),
-                  const SizedBox(height: 10),
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: const TextStyle(color: AppColors.danger),
-                    )
-                  else if (_entries.isEmpty)
-                    const _EmptyInventory()
-                  else
-                    for (final entry in _entries) ...[
-                      _AssetTile(entry: entry),
-                      const SizedBox(height: 8),
-                    ],
-                ],
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemCount: shown.isEmpty || _error != null
+                    ? 1
+                    : shown.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Bonjour, $name',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Vos biens créés et vos constats d’inventaire.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.inkMuted),
+                        ),
+                        const SizedBox(height: 16),
+                        _StatsCard(
+                          total: shown.length,
+                          today: todayCount,
+                          enService: inService,
+                          aRevoir: alerts.length,
+                        ),
+                        const SizedBox(height: 20),
+                        _ListHeader(count: shown.length),
+                        const SizedBox(height: 10),
+                        if (_error != null)
+                          Text(
+                            _error!,
+                            style: const TextStyle(color: AppColors.danger),
+                          )
+                        else if (shown.isEmpty)
+                          const _EmptyInventory(),
+                      ],
+                    );
+                  }
+                  final entry = shown[index - 1];
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _AssetTile(
+                      entry: entry,
+                      onTap: () => _openEntry(entry),
+                    ),
+                  );
+                },
               ),
             ),
+    );
+  }
+}
+
+class _MenuEntry extends StatelessWidget {
+  const _MenuEntry({required this.icon, required this.label, this.color});
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? AppColors.ink;
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: tone),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: TextStyle(color: tone, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }
@@ -340,10 +424,29 @@ class _HomeBarTitle extends StatelessWidget {
               PopupMenuButton<String>(
                 key: const Key('app-bar-more'),
                 tooltip: 'Autres actions',
-                icon: const Icon(Icons.more_vert, color: AppColors.ink),
+                icon: const Icon(Icons.apps, color: AppColors.ink),
                 onSelected: onMore,
                 itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'logout', child: Text('Se déconnecter')),
+                  PopupMenuItem(
+                    value: 'settings',
+                    child: _MenuEntry(icon: Icons.tune, label: 'Paramètres'),
+                  ),
+                  PopupMenuItem(
+                    value: 'account',
+                    child: _MenuEntry(
+                      icon: Icons.person_outline,
+                      label: 'Mon compte',
+                    ),
+                  ),
+                  PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'logout',
+                    child: _MenuEntry(
+                      icon: Icons.logout,
+                      label: 'Se déconnecter',
+                      color: AppColors.danger,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(width: 4),
@@ -378,7 +481,7 @@ class _StatsCard extends StatelessWidget {
         boxShadow: const [
           BoxShadow(
             color: AppColors.cardShadow,
-            blurRadius: 2,
+            blurRadius: 1,
             offset: Offset(0, 1),
           ),
         ],
@@ -395,9 +498,9 @@ class _StatsCard extends StatelessWidget {
             child: const Text(
               "Activité de l'agent",
               style: TextStyle(
-                color: AppColors.primary900,
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
+                color: AppColors.success,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
               ),
             ),
           ),
@@ -491,7 +594,10 @@ class _ListHeader extends StatelessWidget {
         Expanded(
           child: Text(
             'Biens inventoriés',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: AppColors.success,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         DecoratedBox(
@@ -555,9 +661,10 @@ class _EmptyInventory extends StatelessWidget {
 }
 
 class _AssetTile extends StatelessWidget {
-  const _AssetTile({required this.entry});
+  const _AssetTile({required this.entry, required this.onTap});
 
   final HomeEntry entry;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -567,75 +674,101 @@ class _AssetTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         side: const BorderSide(color: AppColors.line),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: entry.review
-                    ? const Color(0xFFFDF2F4)
-                    : AppColors.primary50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Icon(
-                  entry.kind == 'Inventorié'
-                      ? Icons.fact_check_outlined
-                      : Icons.inventory_2_outlined,
-                  color: entry.review ? AppColors.danger : AppColors.primary500,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              _EntryPhoto(entry: entry),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      entry.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatTimestamp(entry.at),
+                      style: const TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    entry.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.inkMuted,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    formatTimestamp(entry.at),
-                    style: const TextStyle(
-                      color: AppColors.inkMuted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              _Tag(
+                label: entry.kind,
+                foreground: entry.kind == 'Inventorié'
+                    ? AppColors.secondary700
+                    : AppColors.success,
+                background: entry.kind == 'Inventorié'
+                    ? AppColors.secondary50
+                    : AppColors.success.withValues(alpha: 0.12),
               ),
-            ),
-            const SizedBox(width: 8),
-            _Tag(
-              label: entry.kind,
-              foreground: entry.kind == 'Inventorié'
-                  ? AppColors.secondary700
-                  : AppColors.success,
-              background: entry.kind == 'Inventorié'
-                  ? AppColors.secondary50
-                  : AppColors.success.withValues(alpha: 0.12),
-            ),
-          ],
+              const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _EntryPhoto extends StatelessWidget {
+  const _EntryPhoto({required this.entry});
+
+  final HomeEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = entry.photoUrl;
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        color: entry.review ? const Color(0xFFFDF2F4) : AppColors.primary50,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SizedBox(
+        width: 64,
+        height: 64,
+        child: Icon(
+          entry.kind == 'Inventorié'
+              ? Icons.fact_check_outlined
+              : Icons.inventory_2_outlined,
+          color: entry.review ? AppColors.danger : AppColors.primary500,
+        ),
+      ),
+    );
+    if (photo == null || photo.isEmpty) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(
+        photo,
+        width: 64,
+        height: 64,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
       ),
     );
   }

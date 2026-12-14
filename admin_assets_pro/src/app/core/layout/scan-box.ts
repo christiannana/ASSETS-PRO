@@ -41,7 +41,7 @@ import { Notifier } from '../ui/notifier';
       flex-direction: column;
       gap: 4px;
       margin: 0;
-      color: #9fb0c3;
+      color: #dbe8f4;
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.04em;
@@ -55,12 +55,12 @@ import { Notifier } from '../ui/notifier';
       padding: 0 10px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      color: #e8f3fc;
+      background: rgba(6, 36, 63, 0.3);
+      color: #fff;
     }
     .scan-field:focus-within {
-      border-color: rgba(15, 108, 189, 0.85);
-      outline: 2px solid rgba(15, 108, 189, 0.35);
+      border-color: #fff;
+      outline: 2px solid rgba(255, 255, 255, 0.35);
       outline-offset: 0;
     }
     .scan-field app-icon {
@@ -79,7 +79,7 @@ import { Notifier } from '../ui/notifier';
       line-height: 1.2;
     }
     input::placeholder {
-      color: #8fa3b8;
+      color: #d0deec;
     }
     input:focus {
       outline: none;

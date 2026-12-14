@@ -1,3 +1,14 @@
+/** A code typed by the user: 1 to 40 letters, digits, `_` or `-`. */
+export const ASSET_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,39}$/;
+
+export const ASSET_CODE_MESSAGE =
+  'Le code du bien doit commencer par une lettre ou un chiffre et ne contenir que des lettres, des chiffres, « _ » ou « - » (40 caractères au plus).';
+
+/** Same normalization as the other reference codes: no spaces, uppercase. */
+export function normalizeAssetCode(value: string): string {
+  return value.replace(/\s+/g, '').toUpperCase();
+}
+
 /** `{PREFIXE}-{CODE_SITE}-{ANNEE}-{SEQUENCE}` with at least five digits. */
 export function formatAssetCode(
   prefix: string,

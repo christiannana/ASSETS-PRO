@@ -77,9 +77,9 @@ class TapField extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: AppColors.ink,
+                          color: Colors.black,
                           fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),

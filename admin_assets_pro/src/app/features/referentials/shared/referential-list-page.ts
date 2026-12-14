@@ -12,8 +12,7 @@ import {
   Type,
   untracked,
 } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
-import { MatSidenav, MatSidenavContainer, MatSidenavContent } from '@angular/material/sidenav';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../../core/api/api-client';
 import { ApiError, toApiError } from '../../../core/api/api-error';
@@ -29,6 +28,7 @@ import { StatusTag } from '../../../core/ui/status-tag';
 import { FilterSelect } from './filter-select';
 import {
   Actor,
+  Cell,
   DRAWER_CONTEXT,
   DrawerAction,
   DrawerContext,
@@ -38,16 +38,11 @@ import {
   RowCommand,
 } from './referential-config';
 
-interface DrawerState {
-  form: Type<unknown>;
-  injector: Injector;
-  width: number;
-}
-
-const DEFAULT_DRAWER_WIDTH = 440;
+const DEFAULT_DIALOG_WIDTH = 520;
 
 const PAGE_SIZES = [20, 50, 100];
 const SEARCH_DELAY_MS = 300;
+const WIDE_COLUMNS = new Set(['nom', 'libelle', 'raisonSociale', 'email', 'adresse']);
 
 /**
  * Motif unique de liste d'un référentiel : en-tête, filtres, tableau trié et paginé côté API,
@@ -56,15 +51,7 @@ const SEARCH_DELAY_MS = 300;
  */
 @Component({
   selector: 'app-referential-list',
-  imports: [
-    NgComponentOutlet,
-    MatSidenav,
-    MatSidenavContainer,
-    MatSidenavContent,
-    Icon,
-    StatusTag,
-    FilterSelect,
-  ],
+  imports: [Icon, StatusTag, FilterSelect],
   templateUrl: './referential-list-page.html',
   styleUrl: './referential-list-page.css',
 })
@@ -78,6 +65,7 @@ export class ReferentialListPage<T extends object> {
   private readonly lookups = inject(LookupService);
   private readonly notifier = inject(Notifier);
   private readonly confirmer = inject(Confirmer);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly searchText = signal('');
@@ -88,8 +76,6 @@ export class ReferentialListPage<T extends object> {
   protected readonly pageSize = signal(PAGE_SIZES[0]);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly drawer = signal<DrawerState | null>(null);
-  protected readonly drawerOpen = signal(false);
   protected readonly menu = signal<{ id: string; top: number; left: number } | null>(null);
 
   private readonly query = computed<Record<string, QueryValue>>(() => {
@@ -146,9 +132,6 @@ export class ReferentialListPage<T extends object> {
     (this.config().commands ?? []).filter((command) => this.can(command.permission)),
   );
 
-  /** Largeur du tiroir ouvert (ou de la dernière ouverture, pendant sa fermeture). */
-  protected readonly drawerWidth = computed(() => this.drawer()?.width ?? DEFAULT_DRAWER_WIDTH);
-
   protected readonly activeFilters = computed(() => {
     let count = this.search() !== '' ? 1 : 0;
     count += Object.values(this.filters()).filter((value) => value !== '').length;
@@ -177,12 +160,6 @@ export class ReferentialListPage<T extends object> {
       this.rowActions().length > 0 ||
       this.config().viewable === true,
   );
-
-  protected onDrawerClosed(): void {
-    if (!this.drawerOpen()) {
-      this.drawer.set(null);
-    }
-  }
 
   constructor() {
     // Le site choisi dans l'en-tête sert de filtre par défaut, sans interdire d'en changer.
@@ -297,6 +274,17 @@ export class ReferentialListPage<T extends object> {
     }
   }
 
+  protected isWide(key: string): boolean {
+    return WIDE_COLUMNS.has(key);
+  }
+
+  protected cellTitle(cell: Cell): string | null {
+    if ('tag' in cell) {
+      return cell.tag.label;
+    }
+    return cell.muted ? null : cell.text;
+  }
+
   protected trackId(row: T): string {
     return this.idOf(row);
   }
@@ -399,10 +387,6 @@ export class ReferentialListPage<T extends object> {
     }
   }
 
-  protected closeDrawer(): void {
-    this.drawerOpen.set(false);
-  }
-
   protected async remove(row: T): Promise<void> {
     const config = this.config();
     const done = await this.confirmer.ask({
@@ -422,6 +406,7 @@ export class ReferentialListPage<T extends object> {
     const saving = signal(false);
     const error = signal<ApiError | null>(null);
     const config = this.config();
+    let dialogRef: MatDialogRef<unknown> | undefined;
 
     const run = async (action: () => Promise<unknown>, successMessage: string): Promise<void> => {
       saving.set(true);
@@ -429,7 +414,7 @@ export class ReferentialListPage<T extends object> {
       try {
         await action();
         this.notifier.success(successMessage);
-        this.drawerOpen.set(false);
+        dialogRef?.close();
         this.list.reload();
       } catch (failure) {
         error.set(toApiError(failure));
@@ -455,17 +440,20 @@ export class ReferentialListPage<T extends object> {
         void run(() => firstValueFrom(request), `${config.singular} ${verb}`);
       },
       run: (action, successMessage) => void run(action, successMessage),
-      cancel: () => this.drawerOpen.set(false),
+      cancel: () => dialogRef?.close(),
     };
 
-    this.drawer.set({
-      form,
-      width: width ?? config.drawerWidth ?? DEFAULT_DRAWER_WIDTH,
+    dialogRef = this.dialog.open(form, {
+      width: `${Math.max(DEFAULT_DIALOG_WIDTH, width ?? config.drawerWidth ?? 0)}px`,
+      maxWidth: 'calc(100vw - 16px)',
+      maxHeight: 'calc(100vh - 16px)',
+      panelClass: 'form-dialog',
+      backdropClass: 'form-dialog-backdrop',
+      autoFocus: 'first-tabbable',
       injector: Injector.create({
         providers: [{ provide: DRAWER_CONTEXT, useValue: context }],
         parent: this.injector,
       }),
     });
-    this.drawerOpen.set(true);
   }
 }

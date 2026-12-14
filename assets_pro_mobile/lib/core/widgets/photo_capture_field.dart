@@ -10,6 +10,7 @@ class PhotoCaptureField extends StatelessWidget {
   const PhotoCaptureField({
     required this.path,
     required this.onCapture,
+    this.networkUrl,
     this.onRecrop,
     this.busy = false,
     this.errorText,
@@ -17,6 +18,7 @@ class PhotoCaptureField extends StatelessWidget {
   });
 
   final String? path;
+  final String? networkUrl;
   final VoidCallback onCapture;
   final VoidCallback? onRecrop;
   final bool busy;
@@ -26,14 +28,15 @@ class PhotoCaptureField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = path != null && path!.isNotEmpty;
+    final localPhoto = path != null && path!.isNotEmpty;
+    final remotePhoto = networkUrl != null && networkUrl!.isNotEmpty;
+    final hasPhoto = localPhoto || remotePhoto;
     return FormCardSurface(
       errored: errorText != null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SectionHeader(
-            icon: Icons.photo_camera_outlined,
             title: 'Photo',
             subtitle: 'Recadrée puis compressée avant l’envoi.',
           ),
@@ -45,8 +48,15 @@ class PhotoCaptureField extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (hasPhoto)
+                  if (localPhoto)
                     Image.file(File(path!), fit: BoxFit.cover)
+                  else if (remotePhoto)
+                    Image.network(
+                      networkUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const _Placeholder(busy: false),
+                    )
                   else
                     _Placeholder(busy: busy),
                   if (hasPhoto && busy)
@@ -93,7 +103,7 @@ class PhotoCaptureField extends StatelessWidget {
                     onPressed: busy ? null : onCapture,
                     style: _outlined,
                     icon: const Icon(Icons.replay),
-                    label: const Text('Reprendre'),
+                    label: Text(localPhoto ? 'Reprendre' : 'Remplacer'),
                   ),
                 ),
                 if (onRecrop != null) ...[
@@ -116,6 +126,10 @@ class PhotoCaptureField extends StatelessWidget {
               onPressed: busy ? null : onCapture,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
+                backgroundColor: AppColors.secondary500,
+                foregroundColor: AppColors.primary900,
+                disabledBackgroundColor: AppColors.secondary100,
+                disabledForegroundColor: AppColors.secondary700,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

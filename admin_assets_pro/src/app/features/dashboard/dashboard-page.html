@@ -1,104 +1,401 @@
-<header class="page-header">
-  <h1>Tableau de bord</h1>
-  <p class="scope">
-    @if (scopeLabel(); as name) {
-      Site : {{ name }}
-    } @else {
-      Ensemble de votre périmètre
+<header class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">Direction générale · Pilotage du patrimoine</p>
+    <h1>Tableau de bord</h1>
+    <p class="scope">
+      <app-icon name="location_on" />
+      @if (scopeLabel(); as name) {
+        Site : {{ name }}
+      } @else {
+        Ensemble de votre périmètre
+      }
+      <span class="dot" aria-hidden="true">·</span>
+      <span class="date">{{ today }}</span>
+    </p>
+  </div>
+  <div class="hero-actions">
+    @if (canReadInventories) {
+      <button
+        mat-flat-button
+        type="button"
+        class="report"
+        [disabled]="reporting()"
+        [matMenuTriggerFor]="reportMenu"
+      >
+        <app-icon name="download" />
+        {{ reporting() ? 'Préparation du rapport…' : 'Télécharger le rapport des inventaires' }}
+        <app-icon name="expand_more" />
+      </button>
+      <mat-menu #reportMenu="matMenu" xPosition="before">
+        <button mat-menu-item type="button" (click)="downloadInventoryReport('pdf')">
+          <app-icon name="description" />
+          <span>Document PDF</span>
+        </button>
+        <button mat-menu-item type="button" (click)="downloadInventoryReport('csv')">
+          <app-icon name="upload_file" />
+          <span>Tableur Excel (CSV)</span>
+        </button>
+      </mat-menu>
     }
-  </p>
+    <button mat-stroked-button type="button" class="refresh" (click)="reload()">
+      <app-icon name="refresh" />
+      Actualiser
+    </button>
+  </div>
 </header>
 
 @if (stats.isLoading() && !stats.hasValue()) {
-  <div class="skeleton-block" role="status" aria-label="Chargement des statistiques">
+  <div class="skeleton-grid" role="status" aria-label="Chargement du tableau de bord">
     <span class="skeleton"></span>
     <span class="skeleton"></span>
-    <span class="skeleton short"></span>
+    <span class="skeleton"></span>
+    <span class="skeleton"></span>
   </div>
 } @else if (errorMessage(); as message) {
   <div class="banner" role="alert">
     <app-icon name="error" />
     <span>{{ message }}</span>
-    <button mat-stroked-button type="button" (click)="reload()">
+    <button mat-stroked-button type="button" (click)="stats.reload()">
       <app-icon name="refresh" />
       Réessayer
     </button>
   </div>
 } @else if (stats.value(); as data) {
-  @if (data.total === 0) {
-    <div class="panel empty">
-      <p>Aucun bien dans votre périmètre pour le moment.</p>
-    </div>
-  } @else {
-    <section class="figures panel" aria-label="Chiffres clés">
-      <div class="figure">
-        <span class="figure-label">Biens</span>
-        <span class="figure-value">{{ data.total | entier }}</span>
-        <a class="figure-link" routerLink="/biens">Voir la liste <app-icon name="arrow_forward" /></a>
+  <section class="kpis" aria-label="Indicateurs clés">
+    <article class="kpi">
+      <span class="kpi-icon tone-blue"><app-icon name="inventory_2" /></span>
+      <div class="kpi-body">
+        <h2>Patrimoine suivi</h2>
+        <p class="kpi-value">{{ data.total | entier }}</p>
+        <p class="kpi-note">biens enregistrés</p>
       </div>
-      <div class="figure">
-        <span class="figure-label">Valeur d'acquisition</span>
-        @for (item of data.valeurs; track item.devise) {
-          <span class="figure-value amount">
-            {{ item.valeurAcquisition | montant }} <small>{{ item.devise }}</small>
-          </span>
-        }
-      </div>
-      <div class="figure">
-        <span class="figure-label">Valeur nette comptable</span>
-        @for (item of data.valeurs; track item.devise) {
-          <span class="figure-value amount">
-            {{ item.vnc | montant }} <small>{{ item.devise }}</small>
-          </span>
-        }
-        @if (data.biensSansCalculAmortissement > 0) {
-          <span class="figure-note">
-            {{ data.biensSansCalculAmortissement | entier }} bien(s) sans amortissement calculé : leur valeur
-            d'acquisition est comptée.
-          </span>
-        }
-      </div>
-    </section>
+    </article>
 
-    <section class="panel" aria-labelledby="statut-title">
-      <h2 id="statut-title">Répartition par statut</h2>
-      <ul class="status-list">
-        @for (row of rows(); track row.statut) {
-          <li>
-            <a [routerLink]="['/biens']" [queryParams]="{ statut: row.statut }" class="status-row">
-              <app-status-tag [label]="row.label" [tone]="row.tone" />
-              <span class="bar" aria-hidden="true"><span [style.width.%]="row.part"></span></span>
-              <span class="count">{{ row.nombre | entier }}</span>
-              <span class="share">{{ row.part }} %</span>
-            </a>
-          </li>
+    <article class="kpi">
+      <span class="kpi-icon tone-navy"><app-icon name="account_balance" /></span>
+      <div class="kpi-body">
+        <h2>Valeur d'acquisition</h2>
+        @for (row of currencies(); track row.devise) {
+          <p class="kpi-value" [title]="(row.acquisition | montant) + ' ' + row.devise">
+            {{ short(row.acquisition) }} <small>{{ row.devise }}</small>
+          </p>
+        } @empty {
+          <p class="kpi-value">—</p>
         }
-      </ul>
-    </section>
+        <p class="kpi-note">coût historique cumulé</p>
+      </div>
+    </article>
 
-    <div class="split">
-      <section class="panel" aria-labelledby="famille-title">
-        <h2 id="famille-title">Par famille</h2>
-        <ul class="plain-list">
-          @for (item of families(); track item.id) {
+    <article class="kpi">
+      <span class="kpi-icon tone-green"><app-icon name="payments" /></span>
+      <div class="kpi-body">
+        <h2>Valeur nette comptable</h2>
+        @for (row of currencies(); track row.devise) {
+          <p class="kpi-value" [title]="(row.vnc | montant) + ' ' + row.devise">
+            {{ short(row.vnc) }} <small>{{ row.devise }}</small>
+          </p>
+        } @empty {
+          <p class="kpi-value">—</p>
+        }
+        <p class="kpi-note">
+          @if (currencies()[0]; as main) {
+            {{ pct(main.residuel, 0) }} % de valeur résiduelle
+          } @else {
+            après amortissements
+          }
+        </p>
+      </div>
+    </article>
+
+    <article class="kpi">
+      <span class="kpi-icon tone-amber"><app-icon name="fact_check" /></span>
+      <div class="kpi-body">
+        <h2>Taux d'utilisation</h2>
+        <p class="kpi-value">{{ pct(serviceRate(), 0) }} <small>%</small></p>
+        <p class="kpi-note">{{ inService() | entier }} biens en service</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="alerts" aria-label="Points de vigilance">
+    <a class="alert tone-warning" routerLink="/biens" [queryParams]="{ statut: 'EN_MAINTENANCE' }">
+      <strong>{{ inMaintenance() | entier }}</strong>
+      <span>en maintenance</span>
+    </a>
+    <a class="alert tone-danger" routerLink="/biens">
+      <strong>{{ lost() | entier }}</strong>
+      <span>perdus ou volés</span>
+    </a>
+    <a class="alert tone-neutral" routerLink="/biens" [queryParams]="{ statut: 'MIS_AU_REBUT' }">
+      <strong>{{ exited() | entier }}</strong>
+      <span>sortis du patrimoine</span>
+    </a>
+    <a class="alert tone-primary" routerLink="/biens">
+      <strong>{{ data.biensSansCalculAmortissement | entier }}</strong>
+      <span>sans amortissement calculé</span>
+    </a>
+    @if (canReadTransfers) {
+      <a class="alert tone-primary" routerLink="/transferts">
+        <strong>{{ pendingTransfers.value()?.meta?.total ?? 0 | entier }}</strong>
+        <span>transferts à valider</span>
+      </a>
+    }
+  </section>
+
+  <div class="grid two">
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Répartition par statut</h2>
+        <a routerLink="/biens">Voir les biens <app-icon name="arrow_forward" /></a>
+      </header>
+      <div class="donut-wrap">
+        <div class="donut">
+          <svg viewBox="0 0 42 42" role="img" aria-label="Répartition des biens par statut">
+            <circle class="ring" cx="21" cy="21" r="15.9155" />
+            @for (segment of segments(); track $index) {
+              <circle
+                class="seg"
+                cx="21"
+                cy="21"
+                r="15.9155"
+                [attr.stroke]="segment.color"
+                [attr.stroke-dasharray]="segment.length + ' ' + (100 - segment.length)"
+                [attr.stroke-dashoffset]="25 - segment.offset"
+              />
+            }
+          </svg>
+          <div class="donut-center">
+            <strong>{{ data.total | entier }}</strong>
+            <span>biens</span>
+          </div>
+        </div>
+        <ul class="legend">
+          @for (row of rows(); track row.statut) {
             <li>
-              <span>{{ item.libelle }}</span>
-              <span class="count">{{ item.nombre | entier }}</span>
+              <a routerLink="/biens" [queryParams]="{ statut: row.statut }">
+                <span class="swatch" [style.background]="row.color"></span>
+                <span class="legend-label">{{ row.label }}</span>
+                <span class="legend-count">{{ row.nombre | entier }}</span>
+                <span class="legend-part">{{ pct(row.part, 1) }} %</span>
+              </a>
             </li>
           }
         </ul>
-      </section>
-      <section class="panel" aria-labelledby="site-title">
-        <h2 id="site-title">Par site</h2>
-        <ul class="plain-list">
-          @for (item of sites(); track item.id) {
-            <li>
-              <span>{{ item.nom }} <small>{{ item.code }}</small></span>
-              <span class="count">{{ item.nombre | entier }}</span>
-            </li>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Valeur du patrimoine</h2>
+        @if (canReadDepreciation) {
+          <a routerLink="/amortissements">Amortissements <app-icon name="arrow_forward" /></a>
+        }
+      </header>
+      @for (row of currencies(); track row.devise) {
+        <div class="value-block">
+          <div class="value-line">
+            <span>Acquisition</span>
+            <strong>{{ row.acquisition | montant }} {{ row.devise }}</strong>
+          </div>
+          <div class="value-line">
+            <span>Valeur nette comptable</span>
+            <strong>{{ row.vnc | montant }} {{ row.devise }}</strong>
+          </div>
+          <div
+            class="stack"
+            role="img"
+            [attr.aria-label]="
+              'Valeur résiduelle ' + pct(row.residuel, 0) + ' %, amortie ' + pct(row.deprecie, 0) + ' %'
+            "
+          >
+            <span class="stack-net" [style.width.%]="row.residuel"></span>
+            <span class="stack-dep" [style.width.%]="row.deprecie"></span>
+          </div>
+          <div class="stack-legend">
+            <span><i class="sw net"></i> Résiduelle {{ pct(row.residuel, 1) }} %</span>
+            <span><i class="sw dep"></i> Amortie {{ pct(row.deprecie, 1) }} %</span>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty">Aucune valeur comptable enregistrée.</p>
+      }
+      @if (canReadDepreciation && depreciation.value(); as dep) {
+        <dl class="dep-grid">
+          <div>
+            <dt>Dotation {{ exercice }}</dt>
+            <dd>{{ short(dep.totaux.totalDotation) }}</dd>
+          </div>
+          <div>
+            <dt>Cumul amorti</dt>
+            <dd>{{ short(dep.totaux.totalCumul) }}</dd>
+          </div>
+          <div>
+            <dt>Biens amortis</dt>
+            <dd>{{ dep.totaux.nombre | entier }}</dd>
+          </div>
+        </dl>
+        @for (cat of topCategories(); track cat.key) {
+          <div class="bar-row">
+            <span class="bar-label">{{ cat.label }}</span>
+            <span class="bar"><span class="bar-fill alt" [style.width.%]="cat.part"></span></span>
+            <span class="bar-count">{{ short(cat.value) }}</span>
+          </div>
+        }
+      }
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Biens par famille</h2>
+      </header>
+      @for (item of families(); track item.key) {
+        <div class="bar-row">
+          <span class="bar-label">{{ item.label }}</span>
+          <span class="bar"><span class="bar-fill" [style.width.%]="item.part"></span></span>
+          <span class="bar-count">{{ item.nombre | entier }}</span>
+        </div>
+      } @empty {
+        <p class="empty">Aucune famille renseignée.</p>
+      }
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <h2>Biens par site</h2>
+      </header>
+      @for (item of sites(); track item.key) {
+        <div class="bar-row">
+          <span class="bar-label">{{ item.label }}</span>
+          <span class="bar"><span class="bar-fill site" [style.width.%]="item.part"></span></span>
+          <span class="bar-count">{{ item.nombre | entier }}</span>
+        </div>
+      } @empty {
+        <p class="empty">Aucun site.</p>
+      }
+    </section>
+  </div>
+
+  @if (canReadInventories || canReadTransfers) {
+    <div class="grid two">
+      @if (canReadInventories) {
+        <section class="panel">
+          <header class="panel-head">
+            <h2>Inventaires</h2>
+            <a routerLink="/inventaires">Tout voir <app-icon name="arrow_forward" /></a>
+          </header>
+          @if (inventories.value(); as inv) {
+            <p class="inline-stat">
+              <strong>{{ inv.meta.total | entier }}</strong> relevés enregistrés
+            </p>
+            <p class="sub">État constaté — {{ inv.data.length }} derniers relevés</p>
+            <div class="cond-bar" role="img" aria-label="Répartition des états constatés">
+              @for (c of conditions(); track c.key) {
+                @if (c.part > 0) {
+                  <span class="cond cond-{{ c.tone }}" [style.width.%]="c.part"></span>
+                }
+              }
+            </div>
+            <ul class="cond-legend">
+              @for (c of conditions(); track c.key) {
+                <li>
+                  <i class="sw cond-{{ c.tone }}"></i>{{ c.label }} <strong>{{ c.nombre | entier }}</strong>
+                </li>
+              }
+            </ul>
+            <ul class="feed">
+              @for (entry of latestInventories(); track entry.id) {
+                <li>
+                  <span class="feed-main">
+                    <strong>{{ entry.codeBien }}</strong> {{ entry.designation }}
+                  </span>
+                  <span class="feed-meta">
+                    {{ author(entry) }} · {{ when(entry.constateLe) }}
+                  </span>
+                  <app-status-tag
+                    [label]="conditionOf(entry.etatConstate).label"
+                    [tone]="conditionOf(entry.etatConstate).tone"
+                  />
+                </li>
+              } @empty {
+                <li class="empty">Aucun relevé pour le moment.</li>
+              }
+            </ul>
+          } @else if (inventories.isLoading()) {
+            <span class="skeleton tall"></span>
+          } @else {
+            <p class="empty">Données d'inventaire indisponibles.</p>
           }
-        </ul>
-      </section>
+        </section>
+      }
+
+      @if (canReadTransfers) {
+        <section class="panel">
+          <header class="panel-head">
+            <h2>Mouvements récents</h2>
+            <a routerLink="/transferts">Tout voir <app-icon name="arrow_forward" /></a>
+          </header>
+          @if (transfers.value(); as list) {
+            <ul class="feed">
+              @for (t of list.data; track t.id) {
+                <li>
+                  <span class="feed-main">
+                    <a [routerLink]="['/transferts', t.id]"><strong>{{ t.reference }}</strong></a>
+                    · {{ transferType(t.type) }}
+                  </span>
+                  <span class="feed-meta">
+                    {{ t.nombreBiens | entier }} bien(s) · {{ when(t.dateDemande) }}
+                  </span>
+                  <app-status-tag
+                    [label]="transferStatus(t.statut).label"
+                    [tone]="transferStatus(t.statut).tone"
+                  />
+                </li>
+              } @empty {
+                <li class="empty">Aucun mouvement enregistré.</li>
+              }
+            </ul>
+          } @else if (transfers.isLoading()) {
+            <span class="skeleton tall"></span>
+          } @else {
+            <p class="empty">Mouvements indisponibles.</p>
+          }
+        </section>
+      }
     </div>
   }
 }
+
+<footer class="partners">
+  <p>Un projet porté par</p>
+  <ul class="marks" aria-label="Entreprises partenaires du projet">
+    <li>
+      <img
+        ngSrc="/brand/cleverest-consulting.png"
+        width="196"
+        height="90"
+        alt="The Cleverest Consulting"
+      />
+    </li>
+    <li class="on-dark">
+      <img ngSrc="/brand/k-hotel.png" width="300" height="104" alt="K Hotel" />
+    </li>
+    <li class="on-dark">
+      <img
+        ngSrc="/brand/world-culinary-awards.png"
+        width="186"
+        height="156"
+        alt="World Culinary Awards, lauréat 2024"
+      />
+    </li>
+    <li class="on-dark">
+      <img
+        ngSrc="/brand/world-travel-awards.png"
+        width="164"
+        height="156"
+        alt="World Travel Awards, lauréat 2024"
+      />
+    </li>
+  </ul>
+</footer>

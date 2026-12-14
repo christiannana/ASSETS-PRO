@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, resolve } from 'node:path';
 import {
   Injectable,
+  Logger,
   PayloadTooLargeException,
   ServiceUnavailableException,
   UnsupportedMediaTypeException,
@@ -23,6 +25,7 @@ export interface StoredPhoto {
 
 @Injectable()
 export class FirebasePhotoService {
+  private readonly logger = new Logger(FirebasePhotoService.name);
   private ready = false;
 
   constructor(
@@ -35,27 +38,51 @@ export class FirebasePhotoService {
     return firebase.bucket.length > 0 && firebase.serviceAccountPath.length > 0;
   }
 
-  async upload(bienId: string, buffer: Buffer): Promise<StoredPhoto> {
+  async upload(
+    bienId: string,
+    buffer: Buffer,
+    publicOrigin?: string,
+  ): Promise<StoredPhoto> {
     const kind = await this.prepare(buffer);
-    const token = randomUUID();
-    const extension = kind === 'jpg' ? 'jpg' : 'png';
-    const objectPath = `biens/${bienId}/${randomUUID()}.${extension}`;
-    const bucket = this.bucket();
-    await bucket.file(objectPath).save(buffer, {
-      resumable: false,
-      metadata: {
-        contentType: mimeOf(kind),
-        cacheControl: 'private, max-age=86400',
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
+    const remote = this.saveRemote(bienId, buffer, kind);
+    let timedOut = false;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        reject(new Error('délai Firebase dépassé'));
+      }, 8_000);
     });
-    return {
-      path: objectPath,
-      url: firebaseDownloadUrl(bucket.name, objectPath, token),
-    };
+    // A Firebase failure that arrives after the timeout must not stop the process.
+    remote.catch((error: unknown) => {
+      if (!timedOut) return;
+      const detail =
+        error instanceof Error ? error.message.split('\n')[0] : 'erreur inconnue';
+      this.logger.warn(`Envoi Firebase abandonné (${detail}).`);
+    });
+    try {
+      return await Promise.race([remote, timeout]);
+    } catch (error) {
+      if (isHttpError(error)) {
+        throw error;
+      }
+      const detail =
+        error instanceof Error ? error.message.split('\n')[0] : 'erreur inconnue';
+      this.logger.warn(
+        `Envoi Firebase impossible (${detail}). La photo est conservée sur ce serveur.`,
+      );
+      return this.saveLocal(buffer, kind, publicOrigin);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   async remove(objectPath: string): Promise<void> {
+    if (objectPath.startsWith('local:')) {
+      const name = objectPath.slice('local:'.length);
+      await unlink(join(photoDirectory(), name)).catch(() => undefined);
+      return;
+    }
     if (!this.configured() || objectPath.length === 0) {
       return;
     }
@@ -80,6 +107,49 @@ export class FirebasePhotoService {
       );
     }
     return kind;
+  }
+
+  private async saveRemote(
+    bienId: string,
+    buffer: Buffer,
+    kind: 'jpg' | 'png',
+  ): Promise<StoredPhoto> {
+    const token = randomUUID();
+    const extension = kind === 'jpg' ? 'jpg' : 'png';
+    const objectPath = `biens/${bienId}/${randomUUID()}.${extension}`;
+    const bucket = this.bucket();
+    await bucket.file(objectPath).save(buffer, {
+      resumable: false,
+      metadata: {
+        contentType: mimeOf(kind),
+        cacheControl: 'private, max-age=86400',
+        metadata: { firebaseStorageDownloadTokens: token },
+      },
+    });
+    return {
+      path: objectPath,
+      url: firebaseDownloadUrl(bucket.name, objectPath, token),
+    };
+  }
+
+  private async saveLocal(
+    buffer: Buffer,
+    kind: 'jpg' | 'png',
+    publicOrigin?: string,
+  ): Promise<StoredPhoto> {
+    const extension = kind === 'jpg' ? 'jpg' : 'png';
+    const name = `${randomUUID()}.${extension}`;
+    const directory = photoDirectory();
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, name), buffer);
+    const origin = (publicOrigin ?? '').replace(/\/$/, '');
+    return {
+      path: `local:${name}`,
+      url:
+        origin.length > 0
+          ? `${origin}/api/v1/photos/${name}`
+          : `/api/v1/photos/${name}`,
+    };
   }
 
   private ensureConfigured(): void {
@@ -112,4 +182,27 @@ export class FirebasePhotoService {
     }
     return getStorage().bucket(firebase.bucket);
   }
+}
+
+const PHOTO_NAME =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/i;
+
+export function photoDirectory(): string {
+  return resolve(process.cwd(), 'storage', 'photos');
+}
+
+export function localPhotoFile(name: string): string {
+  if (!PHOTO_NAME.test(name)) {
+    throw new Error('Nom de photo invalide.');
+  }
+  return join(photoDirectory(), name);
+}
+
+function isHttpError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'getStatus' in error &&
+    typeof (error as { getStatus: unknown }).getStatus === 'function'
+  );
 }

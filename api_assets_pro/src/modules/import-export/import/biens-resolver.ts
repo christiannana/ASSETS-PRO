@@ -26,6 +26,8 @@ export interface ImportReferences {
   services: ReadonlyMap<string, string>;
   centresCout: ReadonlyMap<string, string>;
   fournisseurs: ReadonlyMap<string, string>;
+  /** Lowercased codes already used by a live asset. */
+  existingCodes: ReadonlySet<string>;
   /** Keys (`serialKey`) of the serial numbers already used by a live asset. */
   existingSerials: ReadonlySet<string>;
   defaultCurrency: string;
@@ -34,9 +36,6 @@ export interface ImportReferences {
 export interface ResolvedAssetRow {
   row: ParsedAssetRow;
   categorieId: string;
-  prefixe: string;
-  siteCode: string;
-  year: number;
   emplacementId: string;
   serviceId: string | null;
   centreCoutId: string | null;
@@ -69,6 +68,7 @@ export function resolveBiensRows(
   const resolved: ResolvedAssetRow[] = [];
   const errors: RowError[] = [];
   const serialsInFile = new Map<string, number>();
+  const codesInFile = new Map<string, number>();
   for (const row of rows) {
     const rowErrors: RowError[] = [];
     const fail = (colonne: string, message: string) =>
@@ -108,6 +108,17 @@ export function resolveBiensRows(
       'Fournisseur',
       fail,
     );
+    const code = row.codeBien.toLowerCase();
+    if (references.existingCodes.has(code)) {
+      fail('code_bien', 'Ce code est déjà utilisé par un bien existant.');
+    }
+    const firstCode = codesInFile.get(code);
+    if (firstCode !== undefined) {
+      fail(
+        'code_bien',
+        `Ce code est déjà présent à la ligne ${firstCode} du fichier.`,
+      );
+    }
     let serial: string | null = null;
     if (row.numeroSerie !== null) {
       serial = serialKey(row.marque, row.numeroSerie);
@@ -132,12 +143,10 @@ export function resolveBiensRows(
     if (serial !== null) {
       serialsInFile.set(serial, row.ligne);
     }
+    codesInFile.set(code, row.ligne);
     resolved.push({
       row,
       categorieId: category.id,
-      prefixe: category.prefixe,
-      siteCode: place.siteCode,
-      year: Number(row.dateAcquisition.slice(0, 4)),
       emplacementId: place.id,
       serviceId,
       centreCoutId,
